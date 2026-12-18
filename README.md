@@ -236,7 +236,7 @@ When `wait-for-result: false`:
 - Jobs are created and the action exits immediately with `status: created`
 - `job-ids` and `job-urls` outputs are still populated
 - Labels are not applied (outcome is unknown)
-- `fail-on-*` flags are ignored
+- `fail-on-error` still fails the step when a job could not be created; the other `fail-on-*` flags are ignored
 
 ## Authentication & Project Management
 

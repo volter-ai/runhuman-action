@@ -122,11 +122,14 @@ jobs:
 | `issue-numbers` | No | - | Issue numbers to test directly (JSON array or comma-separated) |
 | `github-token` | No | `${{ github.token }}` | GitHub token for reading PR/issue data |
 | `api-url` | No | `https://runhuman.com` | Runhuman API base URL |
-| `target-duration-minutes` | No | `5` | Target test duration (1-60 minutes) |
-| `device-class` | No | `desktop` | Device class: desktop or mobile |
+| `target-duration-minutes` | No | Unset with a template: the template's value, else the project's default duration (named templates only), else Runhuman's default (15 minutes, 30 for PR/issue jobs). Unset without a template: 5. | Target test duration (1-60 minutes) |
+| `device-class` | No | Unset with a template: the template's value, else left unset. Unset without a template: desktop. | Device class: desktop or mobile |
 | `output-schema` | No | - | JSON schema for structured test results |
+| `only-tester-surfaced-issues` | No | Unset with a template: the template's value, else Runhuman's default (false). Unset without a template: false. | When auto-creation is enabled and `true`, skip auto-filing issues the tester did not flag (telemetry-only findings) |
 | `auto-create-github-issues-repo` | No | Triggering repo | Target repo (`owner/repo`) for auto-created GitHub issues when the template/project has `autoCreateGithubIssues` enabled. Must be one of the project's linked repos. |
 | `requires-runhuman-apk-install` | No | `false` | **Internal (@volter.ai only).** Request the Runhuman dual-device self-test flow — routes to testers with the APK-install capability. Rejected with 403 for non-Volter callers. Distinct from generic third-party APK-install jobs; gated because a tester cannot screen-share a reinstall of the app doing the screen-sharing. |
+
+An input set to an empty string (for example `${{ inputs.x }}` evaluating to `''`) is unset. A template is `template`, or `template-file` with non-empty content.
 
 ### Code Context
 

@@ -257,9 +257,11 @@ async function pollForCompletion(
 ): Promise<{ status: JobStatusResponse; timedOut: boolean }> {
   const startTime = Date.now();
   let lastStatus: string | null = null;
-  let maxWaitMs = initialTargetMinutes
+  // Without a requested duration (the template supplies it), the budget comes
+  // from the job's own targetDurationMinutes on the first status.
+  let maxWaitMs: number | undefined = initialTargetMinutes
     ? initialTargetMinutes * 60 * 1000 + BUFFER_MS
-    : DEFAULT_MAX_WAIT_MS;
+    : undefined;
 
   while (true) {
     const elapsed = Date.now() - startTime;
@@ -271,7 +273,9 @@ async function pollForCompletion(
       status.maxExtensionMinutes,
       status.responseDeadline
     );
-    if (newMaxWaitMs > maxWaitMs) {
+    if (maxWaitMs === undefined) {
+      maxWaitMs = newMaxWaitMs;
+    } else if (newMaxWaitMs > maxWaitMs) {
       core.info(`Time extension detected, extending timeout to ${Math.round(newMaxWaitMs / 60000)} minutes`);
       maxWaitMs = newMaxWaitMs;
     }

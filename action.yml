@@ -100,13 +100,11 @@ inputs:
 
   # Test configuration
   target-duration-minutes:
-    description: 'Target test duration in minutes (1-60)'
+    description: 'Target test duration in minutes (1-60). Unset with a template: the template''s value, else the project''s default duration (named templates only), else Runhuman''s default (15 minutes, 30 for PR/issue jobs). Unset without a template: 5.'
     required: false
-    default: '5'
   device-class:
-    description: 'Device class: desktop or mobile'
+    description: 'Device class: desktop or mobile. Unset with a template: the template''s value, else left unset. Unset without a template: desktop.'
     required: false
-    default: 'desktop'
   output-schema:
     description: 'JSON schema for extracting structured data from test results (used with description-only tests)'
     required: false
@@ -117,9 +115,8 @@ inputs:
     description: 'Target repo (owner/repo) for auto-created GitHub issues. Only takes effect when auto-creation is enabled via this input or the project/template. Must be one of the project''s linked repos.'
     required: false
   only-tester-surfaced-issues:
-    description: 'When auto-creation is enabled and this is true, skip auto-filing issues the tester did not explicitly flag as a bug (telemetry-only findings). Defaults to false (file all extracted issues). See runhuman#3160.'
+    description: 'When auto-creation is enabled and this is true, skip auto-filing issues the tester did not explicitly flag as a bug (telemetry-only findings); false files all extracted issues. Unset with a template: the template''s value, else Runhuman''s default (false). Unset without a template: false. See runhuman#3160.'
     required: false
-    default: 'false'
   requires-runhuman-apk-install:
     description: 'INTERNAL (@volter.ai callers only): request the Runhuman dual-device self-test flow, routing to testers with the APK-install capability. Non-Volter callers are rejected with 403. Distinct from generic third-party APK-install jobs.'
     required: false

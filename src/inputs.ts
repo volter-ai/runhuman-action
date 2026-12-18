@@ -77,14 +77,16 @@ export function parseStringList(input: string): string[] {
 }
 
 /**
- * Parse device-class input — must be 'desktop' or 'mobile'
+ * Parse device-class input — must be 'desktop' or 'mobile'. Empty returns undefined.
  */
-function parseDeviceClass(input: string): DeviceClass {
-  const trimmed = input.trim() as DeviceClass;
-  if (trimmed === 'desktop' || trimmed === 'mobile') {
-    return trimmed;
+function parseDeviceClass(input: string): DeviceClass | undefined {
+  if (input === '') {
+    return undefined;
   }
-  core.warning(`Invalid device-class "${input}", using default 'desktop'`);
+  if (input === 'desktop' || input === 'mobile') {
+    return input;
+  }
+  core.warning(`Invalid device-class "${input}", using 'desktop'`);
   return 'desktop';
 }
 
@@ -113,7 +115,6 @@ export function parseInputs(): ActionInputs {
     ? core.getBooleanInput('auto-create-github-issues')
     : undefined;
   const autoCreateGithubIssuesRepo = core.getInput('auto-create-github-issues-repo') || undefined;
-  const autoCreateOnlyTesterSurfaced = core.getBooleanInput('only-tester-surfaced-issues');
 
   // Parse template inputs
   const template = core.getInput('template') || undefined;
@@ -138,13 +139,20 @@ export function parseInputs(): ActionInputs {
     core.warning('Both "template" and "template-file" specified. Using "template-file" (local takes precedence).');
   }
 
+  // The template the API receives: a non-empty local file's content, else the
+  // template name (dropped when a template file is given). An empty file is
+  // no template: the API takes its no-template path.
+  const serverTemplate = templateFile ? undefined : template;
+  const { targetDurationMinutes, deviceClass, autoCreateOnlyTesterSurfaced } =
+    parseTemplateFieldInputs(!!(templateContent || serverTemplate));
+
   return {
     url,
     apiKey,
     githubToken: core.getInput('github-token') || process.env.GITHUB_TOKEN || '',
 
     // Template configuration
-    template: templateFile ? undefined : template, // Only use server-side template if no local file
+    template: serverTemplate, // Only use server-side template if no local file
     templateFile,
     templateContent,
 
@@ -175,8 +183,8 @@ export function parseInputs(): ActionInputs {
     apiUrl: 'https://qa-experiment.fly.dev',
 
     // Test configuration
-    targetDurationMinutes: parseInt(core.getInput('target-duration-minutes') || '30', 10),
-    deviceClass: parseDeviceClass(core.getInput('device-class') || 'desktop'),
+    targetDurationMinutes,
+    deviceClass,
     outputSchema: parseOutputSchema(core.getInput('output-schema')),
     requiresRunhumanApkInstall: core.getBooleanInput('requires-runhuman-apk-install'),
 
@@ -195,6 +203,55 @@ export function parseInputs(): ActionInputs {
     autoCreateGithubIssuesRepo,
     autoCreateOnlyTesterSurfaced,
   };
+}
+
+/**
+ * Values sent for an unset target-duration-minutes, device-class or
+ * only-tester-surfaced-issues when the job has no template.
+ */
+const NO_TEMPLATE_DEFAULTS = {
+  targetDurationMinutes: 5,
+  deviceClass: 'desktop',
+  autoCreateOnlyTesterSurfaced: false,
+} as const;
+
+/**
+ * Parse the inputs a template can also supply. The rule for an unset input
+ * (empty, including an expression that evaluates to '') lives here and only
+ * here:
+ * - with a template, it is left undefined, so buildJobRequest omits it and the
+ *   API applies the template's value (it merges each field as
+ *   `request ?? template`), else the project's default duration (named
+ *   templates only), else Runhuman's default (15 minutes, 30 for PR/issue
+ *   jobs); device class stays unset;
+ * - without a template, it takes NO_TEMPLATE_DEFAULTS.
+ * A value the caller sets is always sent.
+ */
+function parseTemplateFieldInputs(hasTemplate: boolean): {
+  targetDurationMinutes?: number;
+  deviceClass?: DeviceClass;
+  autoCreateOnlyTesterSurfaced?: boolean;
+} {
+  const unset: Partial<typeof NO_TEMPLATE_DEFAULTS> = hasTemplate ? {} : NO_TEMPLATE_DEFAULTS;
+  return {
+    targetDurationMinutes:
+      parseTargetDurationMinutes(core.getInput('target-duration-minutes')) ?? unset.targetDurationMinutes,
+    deviceClass: parseDeviceClass(core.getInput('device-class')) ?? unset.deviceClass,
+    autoCreateOnlyTesterSurfaced:
+      (core.getInput('only-tester-surfaced-issues')
+        ? core.getBooleanInput('only-tester-surfaced-issues')
+        : undefined) ?? unset.autoCreateOnlyTesterSurfaced,
+  };
+}
+
+/**
+ * Parse target-duration-minutes input. Unset (empty) returns undefined.
+ */
+function parseTargetDurationMinutes(input: string): number | undefined {
+  if (input === '') {
+    return undefined;
+  }
+  return parseInt(input, 10);
 }
 
 /**

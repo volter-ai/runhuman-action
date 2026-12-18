@@ -77,16 +77,14 @@ export function parseStringList(input: string): string[] {
 }
 
 /**
- * Parse device-class input — must be 'desktop' or 'mobile'. Unset (empty)
- * returns undefined; parseTemplateFieldInputs decides what an unset input sends.
+ * Parse device-class input — must be 'desktop' or 'mobile'. Empty returns undefined.
  */
 function parseDeviceClass(input: string): DeviceClass | undefined {
-  if (input.trim() === '') {
+  if (input === '') {
     return undefined;
   }
-  const trimmed = input.trim() as DeviceClass;
-  if (trimmed === 'desktop' || trimmed === 'mobile') {
-    return trimmed;
+  if (input === 'desktop' || input === 'mobile') {
+    return input;
   }
   core.warning(`Invalid device-class "${input}", using 'desktop'`);
   return 'desktop';
@@ -141,8 +139,12 @@ export function parseInputs(): ActionInputs {
     core.warning('Both "template" and "template-file" specified. Using "template-file" (local takes precedence).');
   }
 
+  // The template the API receives: a non-empty local file's content, else the
+  // template name (dropped when a template file is given). An empty file is
+  // no template: the API takes its no-template path.
+  const serverTemplate = templateFile ? undefined : template;
   const { targetDurationMinutes, deviceClass, autoCreateOnlyTesterSurfaced } =
-    parseTemplateFieldInputs(!!(template || templateFile));
+    parseTemplateFieldInputs(!!(templateContent || serverTemplate));
 
   return {
     url,
@@ -150,7 +152,7 @@ export function parseInputs(): ActionInputs {
     githubToken: core.getInput('github-token') || process.env.GITHUB_TOKEN || '',
 
     // Template configuration
-    template: templateFile ? undefined : template, // Only use server-side template if no local file
+    template: serverTemplate, // Only use server-side template if no local file
     templateFile,
     templateContent,
 
@@ -214,11 +216,14 @@ const NO_TEMPLATE_DEFAULTS = {
 } as const;
 
 /**
- * Parse the inputs a template can also supply. The rule for an unset (empty)
- * input lives here and only here:
- * - with a template (`template` or `template-file`), it is left undefined and
- *   omitted from the request, so the template's value applies (the API merges
- *   each field as `request ?? template`);
+ * Parse the inputs a template can also supply. The rule for an unset input
+ * (empty, including an expression that evaluates to '') lives here and only
+ * here:
+ * - with a template, it is left undefined, so buildJobRequest omits it and the
+ *   API applies the template's value (it merges each field as
+ *   `request ?? template`), else the project's default duration (named
+ *   templates only), else Runhuman's default (15 minutes, 30 for PR/issue
+ *   jobs); device class stays unset;
  * - without a template, it takes NO_TEMPLATE_DEFAULTS.
  * A value the caller sets is always sent.
  */
@@ -243,10 +248,10 @@ function parseTemplateFieldInputs(hasTemplate: boolean): {
  * Parse target-duration-minutes input. Unset (empty) returns undefined.
  */
 function parseTargetDurationMinutes(input: string): number | undefined {
-  if (input.trim() === '') {
+  if (input === '') {
     return undefined;
   }
-  return parseInt(input.trim(), 10);
+  return parseInt(input, 10);
 }
 
 /**

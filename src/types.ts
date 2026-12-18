@@ -56,9 +56,7 @@ export interface ActionInputs {
   // API configuration
   apiUrl: string;
 
-  // Test configuration. Undefined only when the caller left the input unset
-  // and the job has a template: it is not sent, so the template's value
-  // applies. See parseTemplateFieldInputs.
+  // Test configuration
   targetDurationMinutes?: number;
   deviceClass?: DeviceClass;
   outputSchema?: Record<string, unknown>;
@@ -74,7 +72,7 @@ export interface ActionInputs {
   autoCreateGithubIssues?: boolean;
   /** Target repo for auto-created issues. Only set when the caller explicitly provides `auto-create-github-issues-repo`; otherwise omitted so the server does not reject the request. */
   autoCreateGithubIssuesRepo?: string;
-  /** When auto-creation is enabled and this is true, skip auto-filing telemetry-only issues (testerSurfaced=false). Undefined only when the caller left `only-tester-surfaced-issues` unset and the job has a template, so the template's value applies; with no template it is `false`. See runhuman#3160. */
+  /** When auto-creation is enabled and this is true, skip auto-filing telemetry-only issues (testerSurfaced=false). See runhuman#3160. */
   autoCreateOnlyTesterSurfaced?: boolean;
 
   // === Code-context (#3320) ===

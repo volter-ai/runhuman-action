@@ -30283,7 +30283,7 @@ function parseStringList(input) {
 }
 /**
  * Parse device-class input — must be 'desktop' or 'mobile'. Unset (empty)
- * returns undefined so the template's value, else Runhuman's default, applies.
+ * returns undefined; parseTemplateFieldInputs decides what an unset input sends.
  */
 function parseDeviceClass(input) {
     if (input.trim() === '') {
@@ -30318,9 +30318,6 @@ function parseInputs() {
         ? core.getBooleanInput('auto-create-github-issues')
         : undefined;
     const autoCreateGithubIssuesRepo = core.getInput('auto-create-github-issues-repo') || undefined;
-    const autoCreateOnlyTesterSurfaced = core.getInput('only-tester-surfaced-issues')
-        ? core.getBooleanInput('only-tester-surfaced-issues')
-        : undefined;
     // Parse template inputs
     const template = core.getInput('template') || undefined;
     const templateFile = core.getInput('template-file') || undefined;
@@ -30342,6 +30339,7 @@ function parseInputs() {
     if (template && templateFile) {
         core.warning('Both "template" and "template-file" specified. Using "template-file" (local takes precedence).');
     }
+    const { targetDurationMinutes, deviceClass, autoCreateOnlyTesterSurfaced } = parseTemplateFieldInputs(!!(template || templateFile));
     return {
         url,
         apiKey,
@@ -30372,12 +30370,9 @@ function parseInputs() {
         postPrComment: core.getBooleanInput('post-pr-comment'),
         // API configuration - always use production
         apiUrl: 'https://qa-experiment.fly.dev',
-        // Test configuration. Duration, device class and only-tester-surfaced are
-        // sent only when the caller sets them: an empty input is unset, so the
-        // template's value (the API merges `request ?? template`), else
-        // Runhuman's own default, applies.
-        targetDurationMinutes: parseTargetDurationMinutes(core.getInput('target-duration-minutes')),
-        deviceClass: parseDeviceClass(core.getInput('device-class')),
+        // Test configuration
+        targetDurationMinutes,
+        deviceClass,
         outputSchema: parseOutputSchema(core.getInput('output-schema')),
         requiresRunhumanApkInstall: core.getBooleanInput('requires-runhuman-apk-install'),
         // Code-context (#3320). All three live under metadata server-side; the
@@ -30393,6 +30388,34 @@ function parseInputs() {
         autoCreateGithubIssues,
         autoCreateGithubIssuesRepo,
         autoCreateOnlyTesterSurfaced,
+    };
+}
+/**
+ * Values sent for an unset target-duration-minutes, device-class or
+ * only-tester-surfaced-issues when the job has no template.
+ */
+const NO_TEMPLATE_DEFAULTS = {
+    targetDurationMinutes: 5,
+    deviceClass: 'desktop',
+    autoCreateOnlyTesterSurfaced: false,
+};
+/**
+ * Parse the inputs a template can also supply. The rule for an unset (empty)
+ * input lives here and only here:
+ * - with a template (`template` or `template-file`), it is left undefined and
+ *   omitted from the request, so the template's value applies (the API merges
+ *   each field as `request ?? template`);
+ * - without a template, it takes NO_TEMPLATE_DEFAULTS.
+ * A value the caller sets is always sent.
+ */
+function parseTemplateFieldInputs(hasTemplate) {
+    const unset = hasTemplate ? {} : NO_TEMPLATE_DEFAULTS;
+    return {
+        targetDurationMinutes: parseTargetDurationMinutes(core.getInput('target-duration-minutes')) ?? unset.targetDurationMinutes,
+        deviceClass: parseDeviceClass(core.getInput('device-class')) ?? unset.deviceClass,
+        autoCreateOnlyTesterSurfaced: (core.getInput('only-tester-surfaced-issues')
+            ? core.getBooleanInput('only-tester-surfaced-issues')
+            : undefined) ?? unset.autoCreateOnlyTesterSurfaced,
     };
 }
 /**
@@ -31258,9 +31281,9 @@ async function pollForCompletion(inputs, jobId, initialTargetMinutes) {
 /**
  * Build job request from action inputs
  * Template content or name is sent to API for server-side parsing and merging.
- * The API merges each field as `request ?? template`, so a field the caller
- * left unset stays undefined here and is dropped by JSON.stringify — the
- * template's value, else Runhuman's default, applies.
+ * The API merges each field as `request ?? template`; a field left undefined
+ * (see parseTemplateFieldInputs) is dropped by JSON.stringify, so the
+ * template's value applies.
  */
 function buildJobRequest(inputs) {
     return {

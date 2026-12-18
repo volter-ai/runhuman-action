@@ -31110,6 +31110,9 @@ const types_1 = __nccwpck_require__(8522);
 const job_result_mapper_1 = __nccwpck_require__(4352);
 // Polling configuration
 const POLL_INTERVAL_MS = 10000; // 10 seconds between polls
+/** How often, and for how long at most, a run that does not wait for the result waits for preparation. */
+const PREPARATION_POLL_MS = 2000;
+const PREPARATION_WAIT_MS = 3 * 60 * 1000;
 const DEFAULT_MAX_WAIT_MS = 30 * 60 * 1000; // 30 minutes default
 const BUFFER_MS = 5 * 60 * 1000; // 5 minutes buffer for claiming + API latency
 /**
@@ -31373,6 +31376,25 @@ async function pollForCompletion(inputs, jobId, initialTargetMinutes) {
     }
 }
 /**
+ * Wait until Runhuman has prepared a PR/issue job (it has left `preparing`).
+ * Preparation reads the linked PRs and issues with this run's `github-token`,
+ * which GitHub revokes when the workflow job ends, so a run that does not wait
+ * for the result still waits for this, a few seconds.
+ */
+async function awaitPreparation(inputs, jobId) {
+    const started = Date.now();
+    while (true) {
+        const status = await withRetry(() => getJobStatus(inputs, jobId));
+        if (status.status !== 'preparing')
+            return status;
+        if (Date.now() - started > PREPARATION_WAIT_MS) {
+            core.warning(`Job ${jobId} was still being prepared after ${PREPARATION_WAIT_MS / 60000} minutes`);
+            return status;
+        }
+        await sleep(PREPARATION_POLL_MS);
+    }
+}
+/**
  * Build job request from action inputs
  * Template content or name is sent to API for server-side parsing and merging
  */
@@ -31471,7 +31493,21 @@ async function runJobWithIds(inputs, prNumbers, issueNumbers) {
         }));
         core.info('Created job ' + jobId + ' for ' + itemSummary);
         if (!inputs.waitForResult) {
-            core.info('Fire-and-forget mode: job created, not waiting for completion');
+            const prepared = await awaitPreparation(inputs, jobId);
+            if ((0, types_1.isTerminalStatus)(prepared.status) && prepared.status !== 'completed') {
+                return {
+                    result: {
+                        success: false,
+                        explanation: prepared.error ?? `Job ended with status: ${prepared.status}`,
+                        costUsd: 0,
+                        durationSeconds: 0,
+                        status: 'error',
+                        jobId,
+                    },
+                    jobId,
+                };
+            }
+            core.info(`Fire-and-forget mode: job prepared (${prepared.status}), not waiting for completion`);
             return {
                 result: {
                     success: true,

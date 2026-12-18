@@ -1,4 +1,4 @@
-import type { ActionInputs } from './types';
+import { type ActionInputs } from './types';
 /**
  * Parse a string that could be either JSON array or comma-separated values
  * into an array of numbers.

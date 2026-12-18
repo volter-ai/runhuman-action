@@ -30214,6 +30214,7 @@ exports.parseInputs = parseInputs;
 const core = __importStar(__nccwpck_require__(7484));
 const github = __importStar(__nccwpck_require__(3228));
 const fs = __importStar(__nccwpck_require__(9896));
+const types_1 = __nccwpck_require__(8522);
 /**
  * Parse a string that could be either JSON array or comma-separated values
  * into an array of numbers.
@@ -30376,7 +30377,7 @@ function parseInputs() {
         targetDurationMinutes,
         deviceClass,
         outputSchema: parseOutputSchema(core.getInput('output-schema')),
-        holdUntilDeployed: parseHoldUntilDeployed(core.getInput('hold-until-deployed-url'), core.getInput('hold-until-deployed-body')),
+        holdUntilDeployed: parseHoldUntilDeployed(core.getInput('hold-until-deployed-url'), core.getInput('hold-until-deployed-body'), core.getInput('hold-until-deployed-also'), core.getInput('hold-replace-key')),
         requiresRunhumanApkInstall: core.getBooleanInput('requires-runhuman-apk-install'),
         // Code-context (#3320). All three live under metadata server-side; the
         // GitHub Action surfaces them as inputs so PR workflows can score
@@ -30437,10 +30438,17 @@ function parseTargetDurationMinutes(input) {
  * Parse hold-until-deployed-url and hold-until-deployed-body: both set holds
  * the job until the URL serves the body; neither leaves the job unheld. One
  * without the other is a mistake that would silently start testing before the
- * deploy, so it fails the step. URL and body rules are the API's.
+ * deploy, so it fails the step. hold-until-deployed-also and hold-replace-key
+ * extend that hold, so either one without the primary pair fails the step too.
+ * URL, body and key rules are the API's.
  */
-function parseHoldUntilDeployed(url, expectedBody) {
+function parseHoldUntilDeployed(url, expectedBody, alsoInput, replaceKey) {
     if (url === '' && expectedBody === '') {
+        for (const [name, value] of [['hold-until-deployed-also', alsoInput], ['hold-replace-key', replaceKey]]) {
+            if (value !== '') {
+                throw new Error(`${name} is set but hold-until-deployed-url and hold-until-deployed-body are empty. It extends that hold, so set both of them too.`);
+            }
+        }
         return undefined;
     }
     if (url === '' || expectedBody === '') {
@@ -30449,7 +30457,30 @@ function parseHoldUntilDeployed(url, expectedBody) {
             : ['hold-until-deployed-url', 'hold-until-deployed-body'];
         throw new Error(`${given} is set but ${missing} is empty. Set both to hold the job until the deployment is live, or neither.`);
     }
-    return { url, expectedBody };
+    const also = parseHoldUntilDeployedAlso(alsoInput);
+    return {
+        url,
+        expectedBody,
+        ...(also.length > 0 ? { also } : {}),
+        ...(replaceKey !== '' ? { replaceKey } : {}),
+    };
+}
+/**
+ * Parse hold-until-deployed-also: each non-empty line is `<url> <expected-body>`,
+ * the URL ending at the first whitespace and the body being the rest of the line.
+ */
+function parseHoldUntilDeployedAlso(input) {
+    const lines = input.split('\n').map(line => line.trim()).filter(line => line !== '');
+    if (lines.length > types_1.DEPLOYMENT_HOLD_MAX_ALSO) {
+        throw new Error(`hold-until-deployed-also has ${lines.length} lines; at most ${types_1.DEPLOYMENT_HOLD_MAX_ALSO} are allowed.`);
+    }
+    return lines.map(line => {
+        const match = /^(\S+)\s+(.+)$/.exec(line);
+        if (!match) {
+            throw new Error(`hold-until-deployed-also line "${line}" is not "<url> <expected-body>" separated by whitespace.`);
+        }
+        return { url: match[1], expectedBody: match[2] };
+    });
 }
 /**
  * Parse output-schema JSON input
@@ -31528,11 +31559,12 @@ function renderStdoutIssues(issues, jobStatus) {
  * Types for the unified Runhuman GitHub Action
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.isAwaitingDeployment = exports.isTerminalStatus = void 0;
+exports.DEPLOYMENT_HOLD_MAX_ALSO = exports.isAwaitingDeployment = exports.isTerminalStatus = void 0;
 exports.extractSuccessFromResult = extractSuccessFromResult;
 var shared_1 = __nccwpck_require__(7452);
 Object.defineProperty(exports, "isTerminalStatus", ({ enumerable: true, get: function () { return shared_1.isTerminalStatus; } }));
 Object.defineProperty(exports, "isAwaitingDeployment", ({ enumerable: true, get: function () { return shared_1.isAwaitingDeployment; } }));
+Object.defineProperty(exports, "DEPLOYMENT_HOLD_MAX_ALSO", ({ enumerable: true, get: function () { return shared_1.DEPLOYMENT_HOLD_MAX_ALSO; } }));
 /**
  * Extract the success value from an ExtractedResult.
  * If the user's output schema includes a boolean 'success' field, its value is used.
@@ -33472,7 +33504,9 @@ __nccwpck_require__.d(__webpack_exports__, {
   DEFAULT_TARGET_DURATION_MINUTES: () => (/* reexport */ DEFAULT_TARGET_DURATION_MINUTES),
   DEFAULT_TESTER_NOTIFICATION_PREFERENCES: () => (/* reexport */ DEFAULT_TESTER_NOTIFICATION_PREFERENCES),
   DELAY_MINUTES_PER_LN: () => (/* reexport */ DELAY_MINUTES_PER_LN),
+  DEPLOYMENT_HOLD_MAX_ALSO: () => (/* reexport */ DEPLOYMENT_HOLD_MAX_ALSO),
   DEPLOYMENT_HOLD_MAX_EXPECTED_BODY_LENGTH: () => (/* reexport */ DEPLOYMENT_HOLD_MAX_EXPECTED_BODY_LENGTH),
+  DEPLOYMENT_HOLD_MAX_REPLACE_KEY_LENGTH: () => (/* reexport */ DEPLOYMENT_HOLD_MAX_REPLACE_KEY_LENGTH),
   DEPLOYMENT_HOLD_TIMEOUT_MINUTES: () => (/* reexport */ DEPLOYMENT_HOLD_TIMEOUT_MINUTES),
   DESKTOP_CLAIM_SOURCES: () => (/* reexport */ DESKTOP_CLAIM_SOURCES),
   DEVICE_CAPABILITY: () => (/* reexport */ DEVICE_CAPABILITY),
@@ -35724,11 +35758,21 @@ function describeJobFailure(status, modifier) {
  * body equals `expectedBody` the job goes to the release path like any other.
  * If that has not happened {@link DEPLOYMENT_HOLD_TIMEOUT_MINUTES} after the job
  * was created, the job ends `failed/deployment_not_live` with no charge.
+ *
+ * A deploy that rolls out several services names the others in `also`: the job
+ * is released only on a check round in which every URL serves its expected
+ * body. A pipeline that queues QA on every deploy sets `replaceKey`: creating a
+ * held job ends, at no charge, every earlier job of the same organization still
+ * waiting under that key, so testers only ever see the newest deploy.
  */
 /** How long a job waits for its deployment, from creation. */
 const DEPLOYMENT_HOLD_TIMEOUT_MINUTES = 60;
 /** Longest accepted `expectedBody` (characters, after trimming). */
 const DEPLOYMENT_HOLD_MAX_EXPECTED_BODY_LENGTH = 256;
+/** Most URLs accepted in `also`. */
+const DEPLOYMENT_HOLD_MAX_ALSO = 4;
+/** Longest accepted `replaceKey` (characters, after trimming). */
+const DEPLOYMENT_HOLD_MAX_REPLACE_KEY_LENGTH = 200;
 /** Whether a job is still waiting for its deployment (held and not yet released). */
 function isAwaitingDeployment(job) {
     return job.holdUntilDeployed != null && job.holdUntilDeployed.releasedAt === undefined;

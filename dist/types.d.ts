@@ -1,7 +1,7 @@
 /**
  * Types for the unified Runhuman GitHub Action
  */
-export { type JobStatus, type TerminalJobStatus, isTerminalStatus, isAwaitingDeployment, } from '@runhuman/shared';
+export { type JobStatus, type TerminalJobStatus, type DeploymentTarget, isTerminalStatus, isAwaitingDeployment, DEPLOYMENT_HOLD_MAX_ALSO, } from '@runhuman/shared';
 export type DeviceClass = 'desktop' | 'mobile';
 /**
  * Parsed inputs from the action
@@ -38,7 +38,7 @@ export interface ActionInputs {
     targetDurationMinutes?: number;
     deviceClass?: DeviceClass;
     outputSchema?: Record<string, unknown>;
-    /** Hold the job until `url` serves `expectedBody` (from hold-until-deployed-url/-body). Set only when both inputs are given. */
+    /** Hold the job until `url` serves `expectedBody` (from hold-until-deployed-url/-body), plus any `also` URLs and `replaceKey` (hold-until-deployed-also, hold-replace-key). Set only when both primary inputs are given. */
     holdUntilDeployed?: HoldUntilDeployed;
     /** Internal-only flag: request Runhuman's dual-device self-test flow (APK-install tester capability). Backend rejects non-@volter.ai callers with 403. */
     requiresRunhumanApkInstall: boolean;

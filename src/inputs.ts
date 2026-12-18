@@ -1,7 +1,13 @@
 import * as core from '@actions/core';
 import * as github from '@actions/github';
 import * as fs from 'fs';
-import type { ActionInputs, DeviceClass, HoldUntilDeployed } from './types';
+import {
+  DEPLOYMENT_HOLD_MAX_ALSO,
+  type ActionInputs,
+  type DeploymentTarget,
+  type DeviceClass,
+  type HoldUntilDeployed,
+} from './types';
 
 /**
  * Parse a string that could be either JSON array or comma-separated values
@@ -188,7 +194,9 @@ export function parseInputs(): ActionInputs {
     outputSchema: parseOutputSchema(core.getInput('output-schema')),
     holdUntilDeployed: parseHoldUntilDeployed(
       core.getInput('hold-until-deployed-url'),
-      core.getInput('hold-until-deployed-body')
+      core.getInput('hold-until-deployed-body'),
+      core.getInput('hold-until-deployed-also'),
+      core.getInput('hold-replace-key')
     ),
     requiresRunhumanApkInstall: core.getBooleanInput('requires-runhuman-apk-install'),
 
@@ -262,10 +270,24 @@ function parseTargetDurationMinutes(input: string): number | undefined {
  * Parse hold-until-deployed-url and hold-until-deployed-body: both set holds
  * the job until the URL serves the body; neither leaves the job unheld. One
  * without the other is a mistake that would silently start testing before the
- * deploy, so it fails the step. URL and body rules are the API's.
+ * deploy, so it fails the step. hold-until-deployed-also and hold-replace-key
+ * extend that hold, so either one without the primary pair fails the step too.
+ * URL, body and key rules are the API's.
  */
-function parseHoldUntilDeployed(url: string, expectedBody: string): HoldUntilDeployed | undefined {
+function parseHoldUntilDeployed(
+  url: string,
+  expectedBody: string,
+  alsoInput: string,
+  replaceKey: string
+): HoldUntilDeployed | undefined {
   if (url === '' && expectedBody === '') {
+    for (const [name, value] of [['hold-until-deployed-also', alsoInput], ['hold-replace-key', replaceKey]]) {
+      if (value !== '') {
+        throw new Error(
+          `${name} is set but hold-until-deployed-url and hold-until-deployed-body are empty. It extends that hold, so set both of them too.`
+        );
+      }
+    }
     return undefined;
   }
   if (url === '' || expectedBody === '') {
@@ -276,7 +298,35 @@ function parseHoldUntilDeployed(url: string, expectedBody: string): HoldUntilDep
       `${given} is set but ${missing} is empty. Set both to hold the job until the deployment is live, or neither.`
     );
   }
-  return { url, expectedBody };
+  const also = parseHoldUntilDeployedAlso(alsoInput);
+  return {
+    url,
+    expectedBody,
+    ...(also.length > 0 ? { also } : {}),
+    ...(replaceKey !== '' ? { replaceKey } : {}),
+  };
+}
+
+/**
+ * Parse hold-until-deployed-also: each non-empty line is `<url> <expected-body>`,
+ * the URL ending at the first whitespace and the body being the rest of the line.
+ */
+function parseHoldUntilDeployedAlso(input: string): DeploymentTarget[] {
+  const lines = input.split('\n').map(line => line.trim()).filter(line => line !== '');
+  if (lines.length > DEPLOYMENT_HOLD_MAX_ALSO) {
+    throw new Error(
+      `hold-until-deployed-also has ${lines.length} lines; at most ${DEPLOYMENT_HOLD_MAX_ALSO} are allowed.`
+    );
+  }
+  return lines.map(line => {
+    const match = /^(\S+)\s+(.+)$/.exec(line);
+    if (!match) {
+      throw new Error(
+        `hold-until-deployed-also line "${line}" is not "<url> <expected-body>" separated by whitespace.`
+      );
+    }
+    return { url: match[1], expectedBody: match[2] };
+  });
 }
 
 /**

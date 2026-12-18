@@ -30471,8 +30471,8 @@ function parseHoldUntilDeployed(url, expectedBody, alsoInput, replaceKey) {
  */
 function parseHoldUntilDeployedAlso(input) {
     const lines = input.split('\n').map(line => line.trim()).filter(line => line !== '');
-    if (lines.length > types_1.HOLD_UNTIL_DEPLOYED_MAX_ALSO) {
-        throw new Error(`hold-until-deployed-also has ${lines.length} lines; at most ${types_1.HOLD_UNTIL_DEPLOYED_MAX_ALSO} are allowed.`);
+    if (lines.length > types_1.DEPLOYMENT_HOLD_MAX_ALSO) {
+        throw new Error(`hold-until-deployed-also has ${lines.length} lines; at most ${types_1.DEPLOYMENT_HOLD_MAX_ALSO} are allowed.`);
     }
     return lines.map(line => {
         const match = /^(\S+)\s+(.+)$/.exec(line);
@@ -31559,11 +31559,12 @@ function renderStdoutIssues(issues, jobStatus) {
  * Types for the unified Runhuman GitHub Action
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.HOLD_UNTIL_DEPLOYED_MAX_ALSO = exports.isAwaitingDeployment = exports.isTerminalStatus = void 0;
+exports.DEPLOYMENT_HOLD_MAX_ALSO = exports.isAwaitingDeployment = exports.isTerminalStatus = void 0;
 exports.extractSuccessFromResult = extractSuccessFromResult;
 var shared_1 = __nccwpck_require__(7452);
 Object.defineProperty(exports, "isTerminalStatus", ({ enumerable: true, get: function () { return shared_1.isTerminalStatus; } }));
 Object.defineProperty(exports, "isAwaitingDeployment", ({ enumerable: true, get: function () { return shared_1.isAwaitingDeployment; } }));
+Object.defineProperty(exports, "DEPLOYMENT_HOLD_MAX_ALSO", ({ enumerable: true, get: function () { return shared_1.DEPLOYMENT_HOLD_MAX_ALSO; } }));
 /**
  * Extract the success value from an ExtractedResult.
  * If the user's output schema includes a boolean 'success' field, its value is used.
@@ -31579,8 +31580,6 @@ function extractSuccessFromResult(result) {
     }
     return true;
 }
-/** Most `holdUntilDeployed.also` entries the job API accepts. */
-exports.HOLD_UNTIL_DEPLOYED_MAX_ALSO = 4;
 
 
 /***/ }),
@@ -33505,7 +33504,9 @@ __nccwpck_require__.d(__webpack_exports__, {
   DEFAULT_TARGET_DURATION_MINUTES: () => (/* reexport */ DEFAULT_TARGET_DURATION_MINUTES),
   DEFAULT_TESTER_NOTIFICATION_PREFERENCES: () => (/* reexport */ DEFAULT_TESTER_NOTIFICATION_PREFERENCES),
   DELAY_MINUTES_PER_LN: () => (/* reexport */ DELAY_MINUTES_PER_LN),
+  DEPLOYMENT_HOLD_MAX_ALSO: () => (/* reexport */ DEPLOYMENT_HOLD_MAX_ALSO),
   DEPLOYMENT_HOLD_MAX_EXPECTED_BODY_LENGTH: () => (/* reexport */ DEPLOYMENT_HOLD_MAX_EXPECTED_BODY_LENGTH),
+  DEPLOYMENT_HOLD_MAX_REPLACE_KEY_LENGTH: () => (/* reexport */ DEPLOYMENT_HOLD_MAX_REPLACE_KEY_LENGTH),
   DEPLOYMENT_HOLD_TIMEOUT_MINUTES: () => (/* reexport */ DEPLOYMENT_HOLD_TIMEOUT_MINUTES),
   DESKTOP_CLAIM_SOURCES: () => (/* reexport */ DESKTOP_CLAIM_SOURCES),
   DEVICE_CAPABILITY: () => (/* reexport */ DEVICE_CAPABILITY),
@@ -35757,11 +35758,21 @@ function describeJobFailure(status, modifier) {
  * body equals `expectedBody` the job goes to the release path like any other.
  * If that has not happened {@link DEPLOYMENT_HOLD_TIMEOUT_MINUTES} after the job
  * was created, the job ends `failed/deployment_not_live` with no charge.
+ *
+ * A deploy that rolls out several services names the others in `also`: the job
+ * is released only on a check round in which every URL serves its expected
+ * body. A pipeline that queues QA on every deploy sets `replaceKey`: creating a
+ * held job ends, at no charge, every earlier job of the same organization still
+ * waiting under that key, so testers only ever see the newest deploy.
  */
 /** How long a job waits for its deployment, from creation. */
 const DEPLOYMENT_HOLD_TIMEOUT_MINUTES = 60;
 /** Longest accepted `expectedBody` (characters, after trimming). */
 const DEPLOYMENT_HOLD_MAX_EXPECTED_BODY_LENGTH = 256;
+/** Most URLs accepted in `also`. */
+const DEPLOYMENT_HOLD_MAX_ALSO = 4;
+/** Longest accepted `replaceKey` (characters, after trimming). */
+const DEPLOYMENT_HOLD_MAX_REPLACE_KEY_LENGTH = 200;
 /** Whether a job is still waiting for its deployment (held and not yet released). */
 function isAwaitingDeployment(job) {
     return job.holdUntilDeployed != null && job.holdUntilDeployed.releasedAt === undefined;

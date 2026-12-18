@@ -30282,14 +30282,18 @@ function parseStringList(input) {
         .filter((s) => s !== '');
 }
 /**
- * Parse device-class input — must be 'desktop' or 'mobile'
+ * Parse device-class input — must be 'desktop' or 'mobile'. Unset (empty)
+ * returns undefined so the template's value, else Runhuman's default, applies.
  */
 function parseDeviceClass(input) {
+    if (input.trim() === '') {
+        return undefined;
+    }
     const trimmed = input.trim();
     if (trimmed === 'desktop' || trimmed === 'mobile') {
         return trimmed;
     }
-    core.warning(`Invalid device-class "${input}", using default 'desktop'`);
+    core.warning(`Invalid device-class "${input}", using 'desktop'`);
     return 'desktop';
 }
 /**
@@ -30314,7 +30318,9 @@ function parseInputs() {
         ? core.getBooleanInput('auto-create-github-issues')
         : undefined;
     const autoCreateGithubIssuesRepo = core.getInput('auto-create-github-issues-repo') || undefined;
-    const autoCreateOnlyTesterSurfaced = core.getBooleanInput('only-tester-surfaced-issues');
+    const autoCreateOnlyTesterSurfaced = core.getInput('only-tester-surfaced-issues')
+        ? core.getBooleanInput('only-tester-surfaced-issues')
+        : undefined;
     // Parse template inputs
     const template = core.getInput('template') || undefined;
     const templateFile = core.getInput('template-file') || undefined;
@@ -30366,9 +30372,12 @@ function parseInputs() {
         postPrComment: core.getBooleanInput('post-pr-comment'),
         // API configuration - always use production
         apiUrl: 'https://qa-experiment.fly.dev',
-        // Test configuration
-        targetDurationMinutes: parseInt(core.getInput('target-duration-minutes') || '30', 10),
-        deviceClass: parseDeviceClass(core.getInput('device-class') || 'desktop'),
+        // Test configuration. Duration, device class and only-tester-surfaced are
+        // sent only when the caller sets them: an empty input is unset, so the
+        // template's value (the API merges `request ?? template`), else
+        // Runhuman's own default, applies.
+        targetDurationMinutes: parseTargetDurationMinutes(core.getInput('target-duration-minutes')),
+        deviceClass: parseDeviceClass(core.getInput('device-class')),
         outputSchema: parseOutputSchema(core.getInput('output-schema')),
         requiresRunhumanApkInstall: core.getBooleanInput('requires-runhuman-apk-install'),
         // Code-context (#3320). All three live under metadata server-side; the
@@ -30385,6 +30394,15 @@ function parseInputs() {
         autoCreateGithubIssuesRepo,
         autoCreateOnlyTesterSurfaced,
     };
+}
+/**
+ * Parse target-duration-minutes input. Unset (empty) returns undefined.
+ */
+function parseTargetDurationMinutes(input) {
+    if (input.trim() === '') {
+        return undefined;
+    }
+    return parseInt(input.trim(), 10);
 }
 /**
  * Parse output-schema JSON input
@@ -31239,7 +31257,10 @@ async function pollForCompletion(inputs, jobId, initialTargetMinutes) {
 }
 /**
  * Build job request from action inputs
- * Template content or name is sent to API for server-side parsing and merging
+ * Template content or name is sent to API for server-side parsing and merging.
+ * The API merges each field as `request ?? template`, so a field the caller
+ * left unset stays undefined here and is dropped by JSON.stringify — the
+ * template's value, else Runhuman's default, applies.
  */
 function buildJobRequest(inputs) {
     return {

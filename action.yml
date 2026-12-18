@@ -20,7 +20,7 @@ inputs:
     description: 'More URLs the deployment must serve before the job is released, one per line as "<url> <expected-body>" separated by whitespace, at most 4. The job stays held until hold-until-deployed-url and every URL here serve their bodies, under the same rules and 60-minute limit. Requires hold-until-deployed-url and hold-until-deployed-body.'
     required: false
   hold-replace-key:
-    description: 'A key (1-200 characters) naming what this held job waits for, e.g. the branch. Creating it ends the organization''s earlier jobs with the same key that are still held, at no charge, so a newer push replaces an older one still waiting. Requires hold-until-deployed-url and hold-until-deployed-body.'
+    description: 'A key (1-200 characters) naming what this held job waits for. The key is shared across the whole organization: creating the job ends every earlier job in the organization with the same key that is still held, at no charge, so a newer push replaces an older one still waiting. Make it unique per repository, workflow step and ref (e.g. "${{ github.repository }} ${{ github.ref_name }} <template>"); a key such as the branch alone would let two steps of one workflow, or two repositories pushing the same branch, end each other''s jobs. Requires hold-until-deployed-url and hold-until-deployed-body.'
     required: false
 
   # Test context sources (all additive, deduped)

@@ -117,7 +117,7 @@ function buildBaseMetadata(inputs: ActionInputs): JobMetadata {
 async function createJob(inputs: ActionInputs, request: CreateJobRequest): Promise<string> {
   const endpoint = `${inputs.apiUrl}/api/jobs`;
 
-  core.info(`Creating QA test job for ${request.url}...`);
+  core.info(`Creating QA test job${request.url ? ` for ${request.url}` : ''}...`);
 
   const response = await fetch(endpoint, {
     method: 'POST',
@@ -302,17 +302,8 @@ async function pollForCompletion(
  * Template content or name is sent to API for server-side parsing and merging
  */
 function buildJobRequest(inputs: ActionInputs): CreateJobRequest {
-  // Validate required fields (unless using template)
-  const hasTemplate = !!inputs.template || !!inputs.templateContent;
-  if (!inputs.url && !hasTemplate) {
-    throw new Error('URL is required - provide via url input or template');
-  }
-  if (!inputs.description && !hasTemplate) {
-    throw new Error('Description is required - provide via description input or template');
-  }
-
   return {
-    url: inputs.url,
+    url: inputs.url || undefined,
     description: inputs.description,
     outputSchema: inputs.outputSchema,
     targetDurationMinutes: inputs.targetDurationMinutes,
@@ -410,45 +401,18 @@ export async function runJobWithIds(
   jobId: string;
   jobUrl?: string;
 }> {
-  const testUrl = inputs.url;
-
-  if (!testUrl) {
-    return {
-      result: {
-        success: false,
-        explanation: 'No test URL available',
-        costUsd: 0,
-        durationSeconds: 0,
-        status: 'error',
-      },
-      jobId: '',
-    };
-  }
-
   const prSummary = prNumbers.length > 0 ? 'PRs: ' + prNumbers.map((n) => '#' + n).join(', ') : '';
   const issueSummary = issueNumbers.length > 0 ? 'Issues: ' + issueNumbers.map((n) => '#' + n).join(', ') : '';
   const itemSummary = [prSummary, issueSummary].filter(Boolean).join('; ');
 
   core.info('Creating QA test job for ' + itemSummary + ' (server-side analysis)');
-  core.debug('Test URL: ' + testUrl);
 
   try {
     const jobId = await withRetry(() =>
       createJob(inputs, {
-        url: testUrl,
+        ...buildJobRequest(inputs),
         prNumbers: prNumbers.length > 0 ? prNumbers : undefined,
         issueNumbers: issueNumbers.length > 0 ? issueNumbers : undefined,
-        outputSchema: inputs.outputSchema,
-        targetDurationMinutes: inputs.targetDurationMinutes,
-        githubRepos: inputs.githubRepos,
-        autoCreateGithubIssues: inputs.autoCreateGithubIssues,
-        autoCreateGithubIssuesRepo: inputs.autoCreateGithubIssuesRepo,
-        autoCreateOnlyTesterSurfaced: inputs.autoCreateOnlyTesterSurfaced,
-        deviceClass: inputs.deviceClass,
-        requiresRunhumanApkInstall: inputs.requiresRunhumanApkInstall,
-        metadata: buildBaseMetadata(inputs),
-        githubToken: inputs.githubToken || undefined,
-        description: inputs.description,
       })
     );
 

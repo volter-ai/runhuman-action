@@ -92,12 +92,9 @@ function parseDeviceClass(input: string): DeviceClass {
  * Parse all action inputs from GitHub Actions context.
  */
 export function parseInputs(): ActionInputs {
-  const url = core.getInput('url', { required: true });
+  const url = core.getInput('url');
   const apiKey = core.getInput('api-key', { required: true });
 
-  if (!url) {
-    throw new Error('url is required');
-  }
   if (!apiKey) {
     throw new Error('api-key is required');
   }

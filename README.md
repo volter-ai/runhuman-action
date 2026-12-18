@@ -115,7 +115,7 @@ jobs:
 
 | Input | Required | Default | Description |
 |-------|----------|---------|-------------|
-| `url` | Yes | - | URL to test (must be publicly accessible) |
+| `url` | No | - | URL to test (must be publicly accessible). Optional when the template or project supplies one. |
 | `api-key` | Yes | - | User-scoped Runhuman API key (get from [Settings → API Keys](https://runhuman.com/settings/api-keys)) |
 | `description` | No | - | Additional test instructions |
 | `pr-numbers` | No | - | PR numbers to find linked issues (JSON array or comma-separated) |

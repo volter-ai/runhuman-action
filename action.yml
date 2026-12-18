@@ -6,10 +6,10 @@ branding:
   color: 'green'
 
 inputs:
-  # Required - where to test
+  # Where to test
   url:
-    description: 'URL to test (must be publicly accessible)'
-    required: true
+    description: 'URL to test (must be publicly accessible). Optional when the template or project supplies one.'
+    required: false
 
   # Test context sources (all additive, deduped)
   description:

@@ -15,8 +15,9 @@ export type DeviceClass = 'desktop' | 'mobile';
  * Parsed inputs from the action
  */
 export interface ActionInputs {
-  // Required
+  // Empty when the template supplies the URL
   url: string;
+  // Required
   apiKey: string;
   githubToken: string;
 

@@ -8,7 +8,7 @@ branding:
 inputs:
   # Where to test
   url:
-    description: 'URL to test (must be publicly accessible). Optional when the template or project supplies one.'
+    description: 'URL to test (must be publicly accessible). Optional when the template supplies one.'
     required: false
 
   # Test context sources (all additive, deduped)

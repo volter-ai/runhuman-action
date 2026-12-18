@@ -300,9 +300,9 @@ async function pollForCompletion(
 /**
  * Build job request from action inputs
  * Template content or name is sent to API for server-side parsing and merging.
- * The API merges each field as `request ?? template`, so a field the caller
- * left unset stays undefined here and is dropped by JSON.stringify — the
- * template's value, else Runhuman's default, applies.
+ * The API merges each field as `request ?? template`; a field left undefined
+ * (see parseTemplateFieldInputs) is dropped by JSON.stringify, so the
+ * template's value applies.
  */
 function buildJobRequest(inputs: ActionInputs): CreateJobRequest {
   return {

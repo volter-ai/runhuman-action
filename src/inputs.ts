@@ -1,7 +1,7 @@
 import * as core from '@actions/core';
 import * as github from '@actions/github';
 import * as fs from 'fs';
-import type { ActionInputs, DeviceClass } from './types';
+import type { ActionInputs, DeviceClass, HoldUntilDeployed } from './types';
 
 /**
  * Parse a string that could be either JSON array or comma-separated values
@@ -186,6 +186,10 @@ export function parseInputs(): ActionInputs {
     targetDurationMinutes,
     deviceClass,
     outputSchema: parseOutputSchema(core.getInput('output-schema')),
+    holdUntilDeployed: parseHoldUntilDeployed(
+      core.getInput('hold-until-deployed-url'),
+      core.getInput('hold-until-deployed-body')
+    ),
     requiresRunhumanApkInstall: core.getBooleanInput('requires-runhuman-apk-install'),
 
     // Code-context (#3320). All three live under metadata server-side; the
@@ -252,6 +256,27 @@ function parseTargetDurationMinutes(input: string): number | undefined {
     return undefined;
   }
   return parseInt(input, 10);
+}
+
+/**
+ * Parse hold-until-deployed-url and hold-until-deployed-body: both set holds
+ * the job until the URL serves the body; neither leaves the job unheld. One
+ * without the other is a mistake that would silently start testing before the
+ * deploy, so it fails the step. URL and body rules are the API's.
+ */
+function parseHoldUntilDeployed(url: string, expectedBody: string): HoldUntilDeployed | undefined {
+  if (url === '' && expectedBody === '') {
+    return undefined;
+  }
+  if (url === '' || expectedBody === '') {
+    const [given, missing] = url === ''
+      ? ['hold-until-deployed-body', 'hold-until-deployed-url']
+      : ['hold-until-deployed-url', 'hold-until-deployed-body'];
+    throw new Error(
+      `${given} is set but ${missing} is empty. Set both to hold the job until the deployment is live, or neither.`
+    );
+  }
+  return { url, expectedBody };
 }
 
 /**

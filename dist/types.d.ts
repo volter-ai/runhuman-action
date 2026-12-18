@@ -38,7 +38,7 @@ export interface ActionInputs {
     targetDurationMinutes?: number;
     deviceClass?: DeviceClass;
     outputSchema?: Record<string, unknown>;
-    /** Hold the job until `url` serves `expectedBody` (from hold-until-deployed-url/-body). Set only when both inputs are given. */
+    /** Hold the job until `url` serves `expectedBody` (from hold-until-deployed-url/-body), plus any `also` URLs and `replaceKey` (hold-until-deployed-also, hold-replace-key). Set only when both primary inputs are given. */
     holdUntilDeployed?: HoldUntilDeployed;
     /** Internal-only flag: request Runhuman's dual-device self-test flow (APK-install tester capability). Backend rejects non-@volter.ai callers with 403. */
     requiresRunhumanApkInstall: boolean;
@@ -241,8 +241,22 @@ export interface CreateJobResponse {
     jobId: string;
     message?: string;
 }
-import type { ExtractedIssue, ExtractedIssueWithRelation, RelatedIssueInfo, JobStatusResponse, HoldUntilDeployed } from '@runhuman/shared';
-export type { ExtractedIssue, ExtractedIssueWithRelation, RelatedIssueInfo, JobStatusResponse, HoldUntilDeployed, };
+import type { ExtractedIssue, ExtractedIssueWithRelation, RelatedIssueInfo, JobStatusResponse, HoldUntilDeployed as SharedHoldUntilDeployed } from '@runhuman/shared';
+export type { ExtractedIssue, ExtractedIssueWithRelation, RelatedIssueInfo, JobStatusResponse, };
+/**
+ * The job API's `holdUntilDeployed`: @runhuman/shared's `HoldUntilDeployed`
+ * plus `also` and `replaceKey`, which the job API is gaining. Defined here
+ * until @runhuman/shared exports them; then this becomes a plain re-export of
+ * the shared type again.
+ */
+export interface HoldUntilDeployed extends SharedHoldUntilDeployed {
+    /** More URLs that must each serve their body before the job is released (at most {@link HOLD_UNTIL_DEPLOYED_MAX_ALSO}). */
+    readonly also?: readonly SharedHoldUntilDeployed[];
+    /** Creating a held job with this key ends the org's earlier still-held jobs with the same key, at no charge (1-200 characters). */
+    readonly replaceKey?: string;
+}
+/** Most `holdUntilDeployed.also` entries the job API accepts. */
+export declare const HOLD_UNTIL_DEPLOYED_MAX_ALSO = 4;
 /**
  * Result of running a test for an issue
  */

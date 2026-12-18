@@ -56,9 +56,10 @@ export interface ActionInputs {
   // API configuration
   apiUrl: string;
 
-  // Test configuration
-  targetDurationMinutes: number;
-  deviceClass: DeviceClass;
+  // Test configuration. Unset (undefined) is not sent, so the template's
+  // value, else Runhuman's default, applies.
+  targetDurationMinutes?: number;
+  deviceClass?: DeviceClass;
   outputSchema?: Record<string, unknown>;
   /** Internal-only flag: request Runhuman's dual-device self-test flow (APK-install tester capability). Backend rejects non-@volter.ai callers with 403. */
   requiresRunhumanApkInstall: boolean;
@@ -72,8 +73,8 @@ export interface ActionInputs {
   autoCreateGithubIssues?: boolean;
   /** Target repo for auto-created issues. Only set when the caller explicitly provides `auto-create-github-issues-repo`; otherwise omitted so the server does not reject the request. */
   autoCreateGithubIssuesRepo?: string;
-  /** When auto-creation is enabled and this is true, skip auto-filing telemetry-only issues (testerSurfaced=false). See runhuman#3160. */
-  autoCreateOnlyTesterSurfaced: boolean;
+  /** When auto-creation is enabled and this is true, skip auto-filing telemetry-only issues (testerSurfaced=false). Only set when the caller explicitly provides `only-tester-surfaced-issues`; otherwise omitted so the template's value, else Runhuman's default, applies. See runhuman#3160. */
+  autoCreateOnlyTesterSurfaced?: boolean;
 
   // === Code-context (#3320) ===
   /** Opt this job into the code-context preview feature. Bug reports include file/symbol references when the org is on the allowlist. */

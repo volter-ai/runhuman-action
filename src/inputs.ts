@@ -77,14 +77,18 @@ export function parseStringList(input: string): string[] {
 }
 
 /**
- * Parse device-class input — must be 'desktop' or 'mobile'
+ * Parse device-class input — must be 'desktop' or 'mobile'. Unset (empty)
+ * returns undefined so the template's value, else Runhuman's default, applies.
  */
-function parseDeviceClass(input: string): DeviceClass {
+function parseDeviceClass(input: string): DeviceClass | undefined {
+  if (input.trim() === '') {
+    return undefined;
+  }
   const trimmed = input.trim() as DeviceClass;
   if (trimmed === 'desktop' || trimmed === 'mobile') {
     return trimmed;
   }
-  core.warning(`Invalid device-class "${input}", using default 'desktop'`);
+  core.warning(`Invalid device-class "${input}", using 'desktop'`);
   return 'desktop';
 }
 
@@ -113,7 +117,9 @@ export function parseInputs(): ActionInputs {
     ? core.getBooleanInput('auto-create-github-issues')
     : undefined;
   const autoCreateGithubIssuesRepo = core.getInput('auto-create-github-issues-repo') || undefined;
-  const autoCreateOnlyTesterSurfaced = core.getBooleanInput('only-tester-surfaced-issues');
+  const autoCreateOnlyTesterSurfaced = core.getInput('only-tester-surfaced-issues')
+    ? core.getBooleanInput('only-tester-surfaced-issues')
+    : undefined;
 
   // Parse template inputs
   const template = core.getInput('template') || undefined;
@@ -174,9 +180,12 @@ export function parseInputs(): ActionInputs {
     // API configuration - always use production
     apiUrl: 'https://qa-experiment.fly.dev',
 
-    // Test configuration
-    targetDurationMinutes: parseInt(core.getInput('target-duration-minutes') || '30', 10),
-    deviceClass: parseDeviceClass(core.getInput('device-class') || 'desktop'),
+    // Test configuration. Duration, device class and only-tester-surfaced are
+    // sent only when the caller sets them: an empty input is unset, so the
+    // template's value (the API merges `request ?? template`), else
+    // Runhuman's own default, applies.
+    targetDurationMinutes: parseTargetDurationMinutes(core.getInput('target-duration-minutes')),
+    deviceClass: parseDeviceClass(core.getInput('device-class')),
     outputSchema: parseOutputSchema(core.getInput('output-schema')),
     requiresRunhumanApkInstall: core.getBooleanInput('requires-runhuman-apk-install'),
 
@@ -195,6 +204,16 @@ export function parseInputs(): ActionInputs {
     autoCreateGithubIssuesRepo,
     autoCreateOnlyTesterSurfaced,
   };
+}
+
+/**
+ * Parse target-duration-minutes input. Unset (empty) returns undefined.
+ */
+function parseTargetDurationMinutes(input: string): number | undefined {
+  if (input.trim() === '') {
+    return undefined;
+  }
+  return parseInt(input.trim(), 10);
 }
 
 /**

@@ -1,7 +1,7 @@
 /**
  * Types for the unified Runhuman GitHub Action
  */
-export { type JobStatus, type TerminalJobStatus, isTerminalStatus, } from '@runhuman/shared';
+export { type JobStatus, type TerminalJobStatus, isTerminalStatus, isAwaitingDeployment, } from '@runhuman/shared';
 export type DeviceClass = 'desktop' | 'mobile';
 /**
  * Parsed inputs from the action
@@ -38,6 +38,8 @@ export interface ActionInputs {
     targetDurationMinutes?: number;
     deviceClass?: DeviceClass;
     outputSchema?: Record<string, unknown>;
+    /** Hold the job until `url` serves `expectedBody` (from hold-until-deployed-url/-body). Set only when both inputs are given. */
+    holdUntilDeployed?: HoldUntilDeployed;
     /** Internal-only flag: request Runhuman's dual-device self-test flow (APK-install tester capability). Backend rejects non-@volter.ai callers with 403. */
     requiresRunhumanApkInstall: boolean;
     /** Repo that triggered the action (format: "owner/repo") — always `github.context.repo`. */
@@ -151,6 +153,8 @@ export interface CreateJobRequest {
     issueNumbers?: number[];
     /** Internal-only: request Runhuman's dual-device self-test flow. Backend rejects non-@volter.ai callers with 403. */
     requiresRunhumanApkInstall?: boolean;
+    /** Keep the job pending (unseen by testers, uncharged) until `url` serves `expectedBody`; it fails as `deployment_not_live` after 60 minutes. */
+    holdUntilDeployed?: HoldUntilDeployed;
 }
 /**
  * PR commit information for PR analysis
@@ -237,8 +241,8 @@ export interface CreateJobResponse {
     jobId: string;
     message?: string;
 }
-import type { ExtractedIssue, ExtractedIssueWithRelation, RelatedIssueInfo, JobStatusResponse } from '@runhuman/shared';
-export type { ExtractedIssue, ExtractedIssueWithRelation, RelatedIssueInfo, JobStatusResponse, };
+import type { ExtractedIssue, ExtractedIssueWithRelation, RelatedIssueInfo, JobStatusResponse, HoldUntilDeployed } from '@runhuman/shared';
+export type { ExtractedIssue, ExtractedIssueWithRelation, RelatedIssueInfo, JobStatusResponse, HoldUntilDeployed, };
 /**
  * Result of running a test for an issue
  */

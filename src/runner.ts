@@ -8,7 +8,7 @@ import type {
   JobMetadata,
   RunhumanJobResult,
 } from './types';
-import { isTerminalStatus } from './types';
+import { isAwaitingDeployment, isTerminalStatus } from './types';
 import { mapTerminalStatusToResult } from './job-result-mapper';
 
 // Polling configuration
@@ -249,14 +249,23 @@ function calculateMaxWaitMs(
  * bounded by `withRetry` (it throws after its retry budget), so the caller
  * exits on either a terminal status, the wait-budget timeout, or a thrown
  * error.
+ *
+ * The wait budget runs from when testers can see the job. A job held until its
+ * deployment is live (`holdUntilDeployed`) stays `pending` until its URL serves
+ * the expected body, and the API fails it (`deployment_not_live`, no charge) at
+ * the hold's deadline, up to 60 minutes after creation. While held, the loop
+ * waits for release or that failure, giving up locally only BUFFER_MS past the
+ * deadline; the budget starts on release.
  */
 async function pollForCompletion(
   inputs: ActionInputs,
   jobId: string,
   initialTargetMinutes?: number
 ): Promise<{ status: JobStatusResponse; timedOut: boolean }> {
-  const startTime = Date.now();
+  let startTime = Date.now();
   let lastStatus: string | null = null;
+  let held = false;
+  let lastHoldCheck: string | undefined;
   // Without a requested duration (the template supplies it), the budget comes
   // from the job's own targetDurationMinutes on the first status.
   let maxWaitMs: number | undefined = initialTargetMinutes
@@ -290,6 +299,34 @@ async function pollForCompletion(
       return { status, timedOut: false };
     }
 
+    const hold = status.holdUntilDeployed;
+    if (status.status === 'pending' && hold && isAwaitingDeployment(status)) {
+      if (!held) {
+        core.info(
+          `Job ${jobId} is held until ${hold.url} serves "${hold.expectedBody}"; ` +
+            `Runhuman fails it at no charge if that has not happened by ${hold.deadline}`
+        );
+        held = true;
+      }
+      const check = hold.lastCheck;
+      const seen = check ? (check.body !== undefined ? `served "${check.body}"` : check.error) : undefined;
+      if (seen !== undefined && seen !== lastHoldCheck) {
+        core.info(`Deployment check: ${hold.url} ${seen}`);
+        lastHoldCheck = seen;
+      }
+      if (Date.now() > Date.parse(hold.deadline) + BUFFER_MS) {
+        core.warning(`Job was still held for its deployment ${Math.round(BUFFER_MS / 60000)} minutes past its deadline`);
+        return { status, timedOut: true };
+      }
+      startTime = Date.now();
+      await sleep(POLL_INTERVAL_MS);
+      continue;
+    }
+    if (held) {
+      core.info(`Deployment is live: job ${jobId} released to testers`);
+      held = false;
+    }
+
     // Check timeout
     if (elapsed > maxWaitMs) {
       core.warning(`Job did not complete within ${Math.round(maxWaitMs / 60000)} minutes`);
@@ -317,6 +354,7 @@ function buildJobRequest(inputs: ActionInputs): CreateJobRequest {
     autoCreateOnlyTesterSurfaced: inputs.autoCreateOnlyTesterSurfaced,
     deviceClass: inputs.deviceClass,
     requiresRunhumanApkInstall: inputs.requiresRunhumanApkInstall,
+    holdUntilDeployed: inputs.holdUntilDeployed,
     metadata: buildBaseMetadata(inputs),
     // Pass template name for server-side resolution
     template: inputs.template,

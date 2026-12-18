@@ -5,8 +5,10 @@
 export {
   type JobStatus,
   type TerminalJobStatus,
+  type DeploymentTarget,
   isTerminalStatus,
   isAwaitingDeployment,
+  DEPLOYMENT_HOLD_MAX_ALSO,
 } from '@runhuman/shared';
 
 // Device class configuration
@@ -295,7 +297,7 @@ import type {
   ExtractedIssueWithRelation,
   RelatedIssueInfo,
   JobStatusResponse,
-  HoldUntilDeployed as SharedHoldUntilDeployed,
+  HoldUntilDeployed,
 } from '@runhuman/shared';
 
 export type {
@@ -303,23 +305,8 @@ export type {
   ExtractedIssueWithRelation,
   RelatedIssueInfo,
   JobStatusResponse,
+  HoldUntilDeployed,
 };
-
-/**
- * The job API's `holdUntilDeployed`: @runhuman/shared's `HoldUntilDeployed`
- * plus `also` and `replaceKey`, which the job API is gaining. Defined here
- * until @runhuman/shared exports them; then this becomes a plain re-export of
- * the shared type again.
- */
-export interface HoldUntilDeployed extends SharedHoldUntilDeployed {
-  /** More URLs that must each serve their body before the job is released (at most {@link HOLD_UNTIL_DEPLOYED_MAX_ALSO}). */
-  readonly also?: readonly SharedHoldUntilDeployed[];
-  /** Creating a held job with this key ends the org's earlier still-held jobs with the same key, at no charge (1-200 characters). */
-  readonly replaceKey?: string;
-}
-
-/** Most `holdUntilDeployed.also` entries the job API accepts. */
-export const HOLD_UNTIL_DEPLOYED_MAX_ALSO = 4;
 
 /**
  * Result of running a test for an issue

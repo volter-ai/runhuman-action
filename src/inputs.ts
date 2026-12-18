@@ -1,7 +1,13 @@
 import * as core from '@actions/core';
 import * as github from '@actions/github';
 import * as fs from 'fs';
-import { HOLD_UNTIL_DEPLOYED_MAX_ALSO, type ActionInputs, type DeviceClass, type HoldUntilDeployed } from './types';
+import {
+  DEPLOYMENT_HOLD_MAX_ALSO,
+  type ActionInputs,
+  type DeploymentTarget,
+  type DeviceClass,
+  type HoldUntilDeployed,
+} from './types';
 
 /**
  * Parse a string that could be either JSON array or comma-separated values
@@ -305,11 +311,11 @@ function parseHoldUntilDeployed(
  * Parse hold-until-deployed-also: each non-empty line is `<url> <expected-body>`,
  * the URL ending at the first whitespace and the body being the rest of the line.
  */
-function parseHoldUntilDeployedAlso(input: string): { url: string; expectedBody: string }[] {
+function parseHoldUntilDeployedAlso(input: string): DeploymentTarget[] {
   const lines = input.split('\n').map(line => line.trim()).filter(line => line !== '');
-  if (lines.length > HOLD_UNTIL_DEPLOYED_MAX_ALSO) {
+  if (lines.length > DEPLOYMENT_HOLD_MAX_ALSO) {
     throw new Error(
-      `hold-until-deployed-also has ${lines.length} lines; at most ${HOLD_UNTIL_DEPLOYED_MAX_ALSO} are allowed.`
+      `hold-until-deployed-also has ${lines.length} lines; at most ${DEPLOYMENT_HOLD_MAX_ALSO} are allowed.`
     );
   }
   return lines.map(line => {

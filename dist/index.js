@@ -30065,6 +30065,10 @@ async function run() {
                     core.info(line);
                 }
             }
+            // Without waiting, a job that could not be created is the only failure there is.
+            if (!inputs.waitForResult && result.status === 'error' && inputs.failOnError) {
+                core.setFailed('Test encountered an error: ' + result.explanation);
+            }
             // Handle workflow failure (skip in fire-and-forget mode)
             if (inputs.waitForResult) {
                 if (outcome === 'error' && inputs.failOnError) {
@@ -30120,6 +30124,10 @@ async function run() {
             extractedIssues: result.extractedIssues ?? [],
         };
         setOutputs(outputs);
+        // Without waiting, a job that could not be created is the only failure there is.
+        if (!inputs.waitForResult && result.status === 'error' && inputs.failOnError) {
+            core.setFailed('Test error: ' + result.explanation);
+        }
         if (!success && inputs.waitForResult) {
             if (result.status === 'timeout' && inputs.failOnTimeout) {
                 core.setFailed('Test timed out');

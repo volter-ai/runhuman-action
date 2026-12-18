@@ -116,7 +116,7 @@ jobs:
 | Input | Required | Default | Description |
 |-------|----------|---------|-------------|
 | `url` | No | - | URL to test (must be publicly accessible). Optional when the template supplies one. |
-| `hold-until-deployed-url` | No | - | Public `https` URL that serves the deployed version (e.g. a version endpoint returning the commit SHA). With `hold-until-deployed-body`, the job stays pending (unseen by testers, uncharged) until a GET of this URL (redirects not followed) returns that body; if it has not 60 minutes after creation, the job fails as `deployment_not_live` at no charge. With `wait-for-result: true`, the step waits through the hold before the test's own wait begins. Set both or neither. |
+| `hold-until-deployed-url` | No | - | Public `https` URL that serves the deployed version (e.g. a version endpoint returning the commit SHA). With `hold-until-deployed-body`, the job stays pending (unseen by testers, uncharged) until a GET of this URL (redirects not followed) returns that body; if it does not within 60 minutes of creation, the job fails as `deployment_not_live` at no charge. With `wait-for-result: true`, the step waits through the hold before the test's own wait begins. Set both or neither. |
 | `hold-until-deployed-body` | No | - | The body `hold-until-deployed-url` serves once the deployment is live (e.g. `${{ github.sha }}`), compared after trimming whitespace, 1-256 characters. Set both or neither. |
 | `api-key` | Yes | - | User-scoped Runhuman API key (get from [Settings → API Keys](https://runhuman.com/settings/api-keys)) |
 | `description` | No | - | Additional test instructions |

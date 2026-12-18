@@ -11,7 +11,7 @@ inputs:
     description: 'URL to test (must be publicly accessible). Optional when the template supplies one.'
     required: false
   hold-until-deployed-url:
-    description: 'Public https URL that serves the deployed version (e.g. a version endpoint returning the commit SHA). With hold-until-deployed-body, the job stays pending, unseen by testers and uncharged, until a GET of this URL (redirects not followed) returns that body; if it has not 60 minutes after the job is created, the job fails as deployment_not_live at no charge. With wait-for-result, the step waits through the hold before the test''s own wait begins. Set both or neither.'
+    description: 'Public https URL that serves the deployed version (e.g. a version endpoint returning the commit SHA). With hold-until-deployed-body, the job stays pending, unseen by testers and uncharged, until a GET of this URL (redirects not followed) returns that body; if it does not within 60 minutes of the job being created, the job fails as deployment_not_live at no charge. With wait-for-result, the step waits through the hold before the test''s own wait begins. Set both or neither.'
     required: false
   hold-until-deployed-body:
     description: 'The body hold-until-deployed-url serves once the deployment is live (e.g. the commit SHA), compared after trimming whitespace, 1-256 characters. Set both or neither.'

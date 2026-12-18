@@ -30376,6 +30376,7 @@ function parseInputs() {
         targetDurationMinutes,
         deviceClass,
         outputSchema: parseOutputSchema(core.getInput('output-schema')),
+        holdUntilDeployed: parseHoldUntilDeployed(core.getInput('hold-until-deployed-url'), core.getInput('hold-until-deployed-body')),
         requiresRunhumanApkInstall: core.getBooleanInput('requires-runhuman-apk-install'),
         // Code-context (#3320). All three live under metadata server-side; the
         // GitHub Action surfaces them as inputs so PR workflows can score
@@ -30431,6 +30432,24 @@ function parseTargetDurationMinutes(input) {
         return undefined;
     }
     return parseInt(input, 10);
+}
+/**
+ * Parse hold-until-deployed-url and hold-until-deployed-body: both set holds
+ * the job until the URL serves the body; neither leaves the job unheld. One
+ * without the other is a mistake that would silently start testing before the
+ * deploy, so it fails the step. URL and body rules are the API's.
+ */
+function parseHoldUntilDeployed(url, expectedBody) {
+    if (url === '' && expectedBody === '') {
+        return undefined;
+    }
+    if (url === '' || expectedBody === '') {
+        const [given, missing] = url === ''
+            ? ['hold-until-deployed-body', 'hold-until-deployed-url']
+            : ['hold-until-deployed-url', 'hold-until-deployed-body'];
+        throw new Error(`${given} is set but ${missing} is empty. Set both to hold the job until the deployment is live, or neither.`);
+    }
+    return { url, expectedBody };
 }
 /**
  * Parse output-schema JSON input
@@ -31250,10 +31269,19 @@ function calculateMaxWaitMs(targetDurationMinutes, maxExtensionMinutes, response
  * bounded by `withRetry` (it throws after its retry budget), so the caller
  * exits on either a terminal status, the wait-budget timeout, or a thrown
  * error.
+ *
+ * The wait budget runs from when testers can see the job. A job held until its
+ * deployment is live (`holdUntilDeployed`) stays `pending` until its URL serves
+ * the expected body, and the API fails it (`deployment_not_live`, no charge) at
+ * the hold's deadline, up to 60 minutes after creation. While held, the loop
+ * waits for release or that failure, giving up locally only BUFFER_MS past the
+ * deadline; the budget starts on release.
  */
 async function pollForCompletion(inputs, jobId, initialTargetMinutes) {
-    const startTime = Date.now();
+    let startTime = Date.now();
     let lastStatus = null;
+    let held = false;
+    let lastHoldCheck;
     // Without a requested duration (the template supplies it), the budget comes
     // from the job's own targetDurationMinutes on the first status.
     let maxWaitMs = initialTargetMinutes
@@ -31278,6 +31306,31 @@ async function pollForCompletion(inputs, jobId, initialTargetMinutes) {
         }
         if ((0, types_1.isTerminalStatus)(status.status)) {
             return { status, timedOut: false };
+        }
+        const hold = status.holdUntilDeployed;
+        if (status.status === 'pending' && hold && (0, types_1.isAwaitingDeployment)(status)) {
+            if (!held) {
+                core.info(`Job ${jobId} is held until ${hold.url} serves "${hold.expectedBody}"; ` +
+                    `Runhuman fails it at no charge if that has not happened by ${hold.deadline}`);
+                held = true;
+            }
+            const check = hold.lastCheck;
+            const seen = check ? (check.body !== undefined ? `served "${check.body}"` : check.error) : undefined;
+            if (seen !== undefined && seen !== lastHoldCheck) {
+                core.info(`Deployment check: ${hold.url} ${seen}`);
+                lastHoldCheck = seen;
+            }
+            if (Date.now() > Date.parse(hold.deadline) + BUFFER_MS) {
+                core.warning(`Job was still held for its deployment ${Math.round(BUFFER_MS / 60000)} minutes past its deadline`);
+                return { status, timedOut: true };
+            }
+            startTime = Date.now();
+            await sleep(POLL_INTERVAL_MS);
+            continue;
+        }
+        if (held) {
+            core.info(`Deployment is live: job ${jobId} released to testers`);
+            held = false;
         }
         // Check timeout
         if (elapsed > maxWaitMs) {
@@ -31304,6 +31357,7 @@ function buildJobRequest(inputs) {
         autoCreateOnlyTesterSurfaced: inputs.autoCreateOnlyTesterSurfaced,
         deviceClass: inputs.deviceClass,
         requiresRunhumanApkInstall: inputs.requiresRunhumanApkInstall,
+        holdUntilDeployed: inputs.holdUntilDeployed,
         metadata: buildBaseMetadata(inputs),
         // Pass template name for server-side resolution
         template: inputs.template,
@@ -31474,10 +31528,11 @@ function renderStdoutIssues(issues, jobStatus) {
  * Types for the unified Runhuman GitHub Action
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.isTerminalStatus = void 0;
+exports.isAwaitingDeployment = exports.isTerminalStatus = void 0;
 exports.extractSuccessFromResult = extractSuccessFromResult;
 var shared_1 = __nccwpck_require__(7452);
 Object.defineProperty(exports, "isTerminalStatus", ({ enumerable: true, get: function () { return shared_1.isTerminalStatus; } }));
+Object.defineProperty(exports, "isAwaitingDeployment", ({ enumerable: true, get: function () { return shared_1.isAwaitingDeployment; } }));
 /**
  * Extract the success value from an ExtractedResult.
  * If the user's output schema includes a boolean 'success' field, its value is used.

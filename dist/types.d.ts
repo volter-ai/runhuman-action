@@ -48,7 +48,7 @@ export interface ActionInputs {
     autoCreateGithubIssues?: boolean;
     /** Target repo for auto-created issues. Only set when the caller explicitly provides `auto-create-github-issues-repo`; otherwise omitted so the server does not reject the request. */
     autoCreateGithubIssuesRepo?: string;
-    /** When auto-creation is enabled and this is true, skip auto-filing telemetry-only issues (testerSurfaced=false). Undefined only when the caller left `only-tester-surfaced-issues` unset and the job has a template, so the template's value applies; with no template it is `false`. See runhuman#3160. */
+    /** When auto-creation is enabled and this is true, skip auto-filing telemetry-only issues (testerSurfaced=false). See runhuman#3160. */
     autoCreateOnlyTesterSurfaced?: boolean;
     /** Opt this job into the code-context preview feature. Bug reports include file/symbol references when the org is on the allowlist. */
     enableCodeContext: boolean;

@@ -84,7 +84,7 @@ inputs:
     required: false
     default: 'false'
   wait-for-result:
-    description: 'Wait for test completion before finishing. Set to false for fire-and-forget mode (creates jobs and exits immediately).'
+    description: 'Wait for test completion before finishing. Set to false for fire-and-forget mode (creates jobs and exits once a PR or issue job is prepared, a few seconds).'
     required: false
     default: 'true'
 

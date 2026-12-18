@@ -240,10 +240,10 @@ Create test jobs without waiting for results. Useful for triggering QA as a side
 ```
 
 When `wait-for-result: false`:
-- Jobs are created and the action exits immediately with `status: created`
+- Jobs are created and the action exits with `status: created`. A job with `pr-numbers` or issues is first prepared, which reads them with `github-token` (a few seconds); the action waits for that, since GitHub revokes the workflow's token when the job ends
 - `job-ids` and `job-urls` outputs are still populated
 - Labels are not applied (outcome is unknown)
-- `fail-on-error` still fails the step when a job could not be created; the other `fail-on-*` flags are ignored
+- `fail-on-error` still fails the step when a job could not be created or its preparation failed; the other `fail-on-*` flags are ignored
 
 ## Authentication & Project Management
 

@@ -163,6 +163,7 @@ async function createJob(inputs: ActionInputs, request: CreateJobRequest): Promi
   }
 
   core.info(`Job created: ${data.jobId}`);
+  for (const warning of data.warnings ?? []) core.warning(warning);
   return data.jobId;
 }
 

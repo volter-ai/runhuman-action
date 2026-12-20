@@ -181,7 +181,7 @@ When the project has a repo connected, these inputs let test results reflect the
 | `fail-on-failure` | `true` | Fail the workflow if any test fails |
 | `fail-on-timeout` | `false` | Fail the workflow if tester times out |
 | `wait-for-result` | `true` | Wait for test completion. Set to `false` for fire-and-forget mode. |
-| `post-pr-comment` | `false` | When `true`, Runhuman keeps one comment on each PR in `pr-numbers`, posted through your organization's Runhuman GitHub App: "queued" with the job link when the job is created, then edited in place when the job ends with the tester narrative, the AI-extracted issues and a link to the full session (video, key moments, timeline), or a short line if the job failed, was cancelled or expired. Works with `wait-for-result: false`. Each run posts its own comment. Requires `pr-numbers` and the Runhuman GitHub App installed on the repository; without the App no comment is posted. |
+| `post-pr-comment` | `false` | When `true`, Runhuman keeps one comment on each PR in `pr-numbers`, posted through your organization's Runhuman GitHub App: "queued" with the job link when the job is created, then edited in place when the job ends with the tester narrative, the AI-extracted issues and a link to the full session (video, key moments, timeline), or a short line if the job was not testable, failed, was cancelled or expired. Works with `wait-for-result: false`. Each run posts its own comment. Requires `pr-numbers` and the Runhuman GitHub App installed on the repository; without the App no comment is posted and the step prints a warning. |
 
 ## Outputs
 

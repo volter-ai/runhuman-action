@@ -33,6 +33,7 @@ export interface ActionInputs {
     failOnFailure: boolean;
     failOnTimeout: boolean;
     waitForResult: boolean;
+    /** Ask Runhuman to keep a comment on each PR in prNumbers (sent as `postPrComment`). */
     postPrComment: boolean;
     apiUrl: string;
     targetDurationMinutes?: number;
@@ -151,6 +152,8 @@ export interface CreateJobRequest {
     prNumbers?: number[];
     /** Issue numbers to test (triggers server-side analysis) */
     issueNumbers?: number[];
+    /** Runhuman keeps one comment on each of prNumbers, posted when the job is created and edited when it ends. */
+    postPrComment?: boolean;
     /** Internal-only: request Runhuman's dual-device self-test flow. Backend rejects non-@volter.ai callers with 403. */
     requiresRunhumanApkInstall?: boolean;
     /** Keep the job pending (unseen by testers, uncharged) until `url` serves `expectedBody`; it fails as `deployment_not_live` after 60 minutes. */

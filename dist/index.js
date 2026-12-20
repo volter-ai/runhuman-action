@@ -29967,7 +29967,6 @@ const inputs_1 = __nccwpck_require__(8422);
 const issues_1 = __nccwpck_require__(1631);
 const runner_1 = __nccwpck_require__(4813);
 const labels_1 = __nccwpck_require__(4584);
-const pr_comment_1 = __nccwpck_require__(5525);
 const stdout_summary_1 = __nccwpck_require__(9585);
 async function run() {
     try {
@@ -30005,21 +30004,6 @@ async function run() {
                 // Apply labels for all tested items
                 for (const issueNumber of allIssueNumbers) {
                     await (0, labels_1.applyLabelsForOutcome)(octokit, owner, repo, issueNumber, inputs, outcome);
-                }
-                if (inputs.postPrComment) {
-                    for (const prNumber of inputs.prNumbers) {
-                        await (0, pr_comment_1.postPrDigestComment)({
-                            octokit,
-                            owner,
-                            repo,
-                            prNumber,
-                            result,
-                            outcome,
-                            commitSha: inputs.commitSha,
-                            runId: github.context.runId,
-                            runNumber: github.context.runNumber,
-                        });
-                    }
                 }
             }
             // Build results array
@@ -30930,138 +30914,6 @@ async function applyLabelsForOutcome(octokit, owner, repo, issueNumber, inputs, 
 
 /***/ }),
 
-/***/ 5525:
-/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
-
-"use strict";
-
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function (o) {
-            var ar = [];
-            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
-            return ar;
-        };
-        return ownKeys(o);
-    };
-    return function (mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-        __setModuleDefault(result, mod);
-        return result;
-    };
-})();
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.renderDigestMarkdown = renderDigestMarkdown;
-exports.postPrDigestComment = postPrDigestComment;
-const core = __importStar(__nccwpck_require__(7484));
-const shared_1 = __nccwpck_require__(7452);
-const job_like_adapter_1 = __nccwpck_require__(9864);
-const OUTCOME_PRESENTATION = {
-    success: { emoji: '✅', label: 'Passed' },
-    failure: { emoji: '❌', label: 'Failed' },
-    'not-testable': { emoji: '⚪', label: 'Not testable' },
-    timeout: { emoji: '⏱️', label: 'Timed out' },
-    error: { emoji: '⚠️', label: 'Error' },
-};
-const SEVERITY_EMOJI = {
-    critical: '🔴',
-    high: '🟠',
-    medium: '🟡',
-    low: '🔵',
-};
-function fallbackRenderJob(jobId) {
-    return { id: jobId ?? 'unknown-job', description: '' };
-}
-function renderDigestMarkdown(result, outcome, metadata) {
-    const { emoji, label } = OUTCOME_PRESENTATION[outcome];
-    const bugs = result.extractedIssues ?? [];
-    const narrative = result.explanation?.trim() || '_No tester narrative was returned._';
-    const duration = formatDuration(result.durationSeconds);
-    const renderJob = result.jobStatus
-        ? (0, job_like_adapter_1.jobStatusToRenderJob)(result.jobStatus)
-        : fallbackRenderJob(result.jobId);
-    const ctx = { jobUrl: result.jobUrl };
-    const bugsSection = bugs.length === 0
-        ? '**No bugs found**'
-        : [
-            `**Bugs found (${bugs.length}):**`,
-            ...bugs.map((bug) => renderBugDetails(bug, renderJob, ctx)),
-        ].join('\n\n');
-    const jobLink = result.jobUrl
-        ? `[View full session (video, key moments, timeline)](${result.jobUrl})`
-        : '_Job link unavailable._';
-    return [
-        `### Runhuman QA — ${emoji} ${label}`,
-        '',
-        `> ${narrative.replace(/\n+/g, ' ')}`,
-        '',
-        bugsSection,
-        '',
-        `**Duration:** ${duration}`,
-        '',
-        jobLink,
-        '',
-        renderMetadataFooter(metadata),
-    ].join('\n');
-}
-function renderMetadataFooter(metadata) {
-    const { owner, repo, commitSha, runId, runNumber, timestamp } = metadata;
-    const parts = [];
-    if (commitSha) {
-        const shortSha = commitSha.slice(0, 7);
-        parts.push(`Commit [\`${shortSha}\`](https://github.com/${owner}/${repo}/commit/${commitSha})`);
-    }
-    parts.push(`[Run #${runNumber}](https://github.com/${owner}/${repo}/actions/runs/${runId})`);
-    parts.push(timestamp);
-    return `<sub>${parts.join(' • ')}</sub>`;
-}
-function renderBugDetails(bug, renderJob, ctx) {
-    const summary = `${SEVERITY_EMOJI[bug.severity]} <strong>${bug.severity}</strong> — ${bug.title}`;
-    const body = (0, shared_1.buildIssueBody)(bug, renderJob, ctx);
-    return `<details>\n<summary>${summary}</summary>\n\n${body}\n\n</details>`;
-}
-function formatDuration(seconds) {
-    if (seconds < 60)
-        return `${seconds}s`;
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return secs === 0 ? `${mins}m` : `${mins}m ${secs}s`;
-}
-async function postPrDigestComment(params) {
-    const { octokit, owner, repo, prNumber, result, outcome, commitSha, runId, runNumber } = params;
-    const body = renderDigestMarkdown(result, outcome, {
-        owner,
-        repo,
-        commitSha,
-        runId,
-        runNumber,
-        timestamp: new Date().toISOString(),
-    });
-    await octokit.rest.issues.createComment({ owner, repo, issue_number: prNumber, body });
-    core.info(`Posted Runhuman QA digest comment on PR #${prNumber} (run #${runNumber})`);
-}
-
-
-/***/ }),
-
 /***/ 4813:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
@@ -31468,6 +31320,8 @@ async function runJobWithIds(inputs, prNumbers, issueNumbers) {
             ...buildJobRequest(inputs),
             prNumbers: prNumbers.length > 0 ? prNumbers : undefined,
             issueNumbers: issueNumbers.length > 0 ? issueNumbers : undefined,
+            // Runhuman keeps the comment on each PR, through the org's GitHub App.
+            postPrComment: inputs.postPrComment && prNumbers.length > 0 ? true : undefined,
         }));
         core.info('Created job ' + jobId + ' for ' + itemSummary);
         if (!inputs.waitForResult) {
@@ -31486,7 +31340,7 @@ async function runJobWithIds(inputs, prNumbers, issueNumbers) {
         }
         core.info('Waiting for job ' + jobId + ' to complete...');
         const { status: finalStatus, timedOut } = await pollForCompletion(inputs, jobId, inputs.targetDurationMinutes);
-        // Latch the terminal verdict; jobUrl is carried through for the PR comment / outputs.
+        // Latch the terminal verdict; jobUrl is carried through for the outputs.
         const jobUrl = finalStatus.jobUrl;
         const result = {
             ...(0, job_result_mapper_1.mapTerminalStatusToResult)(finalStatus, timedOut),
@@ -31520,7 +31374,7 @@ async function runJobWithIds(inputs, prNumbers, issueNumbers) {
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.renderStdoutIssues = renderStdoutIssues;
-const shared_1 = __nccwpck_require__(7452);
+const shared_1 = __nccwpck_require__(6338);
 const job_like_adapter_1 = __nccwpck_require__(9864);
 /**
  * Render the per-issue stdout block for the action's `qa-test` job log.
@@ -31561,7 +31415,7 @@ function renderStdoutIssues(issues, jobStatus) {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.DEPLOYMENT_HOLD_MAX_ALSO = exports.isAwaitingDeployment = exports.isTerminalStatus = void 0;
 exports.extractSuccessFromResult = extractSuccessFromResult;
-var shared_1 = __nccwpck_require__(7452);
+var shared_1 = __nccwpck_require__(6338);
 Object.defineProperty(exports, "isTerminalStatus", ({ enumerable: true, get: function () { return shared_1.isTerminalStatus; } }));
 Object.defineProperty(exports, "isAwaitingDeployment", ({ enumerable: true, get: function () { return shared_1.isAwaitingDeployment; } }));
 Object.defineProperty(exports, "DEPLOYMENT_HOLD_MAX_ALSO", ({ enumerable: true, get: function () { return shared_1.DEPLOYMENT_HOLD_MAX_ALSO; } }));
@@ -33457,7 +33311,7 @@ module.exports = parseParams
 
 /***/ }),
 
-/***/ 7452:
+/***/ 6338:
 /***/ ((__unused_webpack___webpack_module__, __webpack_exports__, __nccwpck_require__) => {
 
 "use strict";
@@ -33640,6 +33494,9 @@ __nccwpck_require__.d(__webpack_exports__, {
   buildFeedbackDuplicateCommentBody: () => (/* reexport */ buildFeedbackDuplicateCommentBody),
   buildIssueBody: () => (/* reexport */ buildIssueBody),
   buildJobFailedComment: () => (/* reexport */ buildJobFailedComment),
+  buildPrJobEndedComment: () => (/* reexport */ buildPrJobEndedComment),
+  buildPrQueuedComment: () => (/* reexport */ buildPrQueuedComment),
+  buildPrResultComment: () => (/* reexport */ buildPrResultComment),
   buildPresenceSections: () => (/* reexport */ buildPresenceSections),
   buildReviewIssueDetails: () => (/* reexport */ buildReviewIssueDetails),
   buildScheduleRequestDeepLink: () => (/* reexport */ buildScheduleRequestDeepLink),
@@ -39001,6 +38858,96 @@ This test was not successfully completed. The issue state has not been changed.
     return comment;
 }
 //# sourceMappingURL=comment-template.js.map
+;// CONCATENATED MODULE: ../shared/dist/issue-testing/pr-comment-template.js
+
+
+
+const VERDICT_PRESENTATION = {
+    pass: { emoji: '✅', label: 'Passed' },
+    fail: { emoji: '❌', label: 'Failed' },
+    not_applicable: { emoji: '✅', label: 'Completed' },
+    unverified: { emoji: '⚠️', label: 'Completed, no verdict' },
+};
+const SEVERITY_EMOJI = {
+    critical: '🔴',
+    high: '🟠',
+    medium: '🟡',
+    low: '🔵',
+};
+/** The comment posted when the job is created. */
+function buildPrQueuedComment(ctx) {
+    return [
+        '### Runhuman QA — ⏳ Queued',
+        '',
+        'A human tester will test this pull request. This comment is updated with the result when the test ends.',
+        '',
+        `[View job](${ctx.jobUrl})`,
+        footer(ctx),
+    ].join('\n');
+}
+/**
+ * The comment once the job is `completed`: the verdict, the tester's
+ * narrative, every extracted issue (rendered like an auto-filed issue body)
+ * and the session link.
+ */
+function buildPrResultComment(job, ctx) {
+    const verdict = getEffectivePassStatus(job) ?? 'not_applicable';
+    const { emoji, label } = VERDICT_PRESENTATION[verdict];
+    const narrative = job.result?.explanation?.trim() || '_No tester narrative was returned._';
+    const issues = job.extractedIssues ?? [];
+    const issuesSection = issues.length === 0
+        ? '**No issues found**'
+        : [
+            `**Issues found (${issues.length}):**`,
+            ...issues.map((issue) => renderIssueDetails(issue, job, ctx)),
+        ].join('\n\n');
+    const lines = [
+        `### Runhuman QA — ${emoji} ${label}`,
+        '',
+        `> ${narrative.replace(/\n+/g, ' ')}`,
+        '',
+        issuesSection,
+        '',
+    ];
+    if (typeof job.testDurationSeconds === 'number') {
+        lines.push(`**Duration:** ${formatDuration(job.testDurationSeconds)}`, '');
+    }
+    lines.push(`[View full session (video, key moments, timeline)](${ctx.jobUrl})`, footer(ctx));
+    return lines.join('\n');
+}
+/** The comment once the job ends `failed`, `cancelled` or `expired`. */
+function buildPrJobEndedComment(job, ctx) {
+    const { title, body } = describeJobFailure(job.status, job.modifier ?? null);
+    return [
+        `### Runhuman QA — ⚪ ${title}`,
+        '',
+        body,
+        '',
+        `[View job](${ctx.jobUrl})`,
+        footer(ctx),
+    ].join('\n');
+}
+function renderIssueDetails(issue, job, ctx) {
+    const summary = `${SEVERITY_EMOJI[issue.severity]} <strong>${issue.severity}</strong> — ${issue.title}`;
+    const body = buildIssueBody(issue, job, { jobUrl: ctx.jobUrl });
+    return `<details>\n<summary>${summary}</summary>\n\n${body}\n\n</details>`;
+}
+function footer(ctx) {
+    const parts = [];
+    if (ctx.commitSha) {
+        parts.push(`Commit [\`${ctx.commitSha.slice(0, 7)}\`](https://github.com/${ctx.repo}/commit/${ctx.commitSha})`);
+    }
+    parts.push('Powered by [Runhuman](https://runhuman.com)');
+    return `\n<sub>${parts.join(' • ')}</sub>`;
+}
+function formatDuration(seconds) {
+    if (seconds < 60)
+        return `${seconds}s`;
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return secs === 0 ? `${mins}m` : `${mins}m ${secs}s`;
+}
+//# sourceMappingURL=pr-comment-template.js.map
 ;// CONCATENATED MODULE: ../shared/dist/issue-testing/event-description.js
 /**
  * Canonical, presentation-agnostic descriptions of captured session telemetry.

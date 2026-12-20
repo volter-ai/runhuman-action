@@ -30481,7 +30481,7 @@ const SENTRY_TAG_VALUE_MAX = 200;
  * the step.
  */
 function parseSentryTags(input) {
-    const tags = {};
+    const tags = Object.create(null);
     for (const line of input.split('\n').map(l => l.trim()).filter(l => l !== '')) {
         const eq = line.indexOf('=');
         if (eq < 0) {
@@ -30495,7 +30495,7 @@ function parseSentryTags(input) {
         if (value === '' || value.length > SENTRY_TAG_VALUE_MAX) {
             throw new Error(`sentry-tags value for "${key}" must be 1-${SENTRY_TAG_VALUE_MAX} characters.`);
         }
-        if (key in tags) {
+        if (Object.hasOwn(tags, key)) {
             throw new Error(`sentry-tags sets "${key}" twice.`);
         }
         tags[key] = value;

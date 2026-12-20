@@ -243,6 +243,8 @@ export interface JobMetadata {
 export interface CreateJobResponse {
     jobId: string;
     message?: string;
+    /** Non-fatal problems with the request (e.g. post-pr-comment without the Runhuman GitHub App); printed as workflow warnings. */
+    warnings?: string[];
 }
 import type { ExtractedIssue, ExtractedIssueWithRelation, RelatedIssueInfo, JobStatusResponse, HoldUntilDeployed } from '@runhuman/shared';
 export type { ExtractedIssue, ExtractedIssueWithRelation, RelatedIssueInfo, JobStatusResponse, HoldUntilDeployed, };

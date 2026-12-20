@@ -31083,6 +31083,8 @@ async function createJob(inputs, request) {
         throw new Error('API did not return a job ID');
     }
     core.info(`Job created: ${data.jobId}`);
+    for (const warning of data.warnings ?? [])
+        core.warning(warning);
     return data.jobId;
 }
 /**
@@ -31374,7 +31376,7 @@ async function runJobWithIds(inputs, prNumbers, issueNumbers) {
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.renderStdoutIssues = renderStdoutIssues;
-const shared_1 = __nccwpck_require__(6338);
+const shared_1 = __nccwpck_require__(9959);
 const job_like_adapter_1 = __nccwpck_require__(9864);
 /**
  * Render the per-issue stdout block for the action's `qa-test` job log.
@@ -31415,7 +31417,7 @@ function renderStdoutIssues(issues, jobStatus) {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.DEPLOYMENT_HOLD_MAX_ALSO = exports.isAwaitingDeployment = exports.isTerminalStatus = void 0;
 exports.extractSuccessFromResult = extractSuccessFromResult;
-var shared_1 = __nccwpck_require__(6338);
+var shared_1 = __nccwpck_require__(9959);
 Object.defineProperty(exports, "isTerminalStatus", ({ enumerable: true, get: function () { return shared_1.isTerminalStatus; } }));
 Object.defineProperty(exports, "isAwaitingDeployment", ({ enumerable: true, get: function () { return shared_1.isAwaitingDeployment; } }));
 Object.defineProperty(exports, "DEPLOYMENT_HOLD_MAX_ALSO", ({ enumerable: true, get: function () { return shared_1.DEPLOYMENT_HOLD_MAX_ALSO; } }));
@@ -33311,7 +33313,7 @@ module.exports = parseParams
 
 /***/ }),
 
-/***/ 6338:
+/***/ 9959:
 /***/ ((__unused_webpack___webpack_module__, __webpack_exports__, __nccwpck_require__) => {
 
 "use strict";
@@ -33420,6 +33422,8 @@ __nccwpck_require__.d(__webpack_exports__, {
   PLAYGROUND_PREFERRED_MAX_EXTENSION_MINUTES: () => (/* reexport */ PLAYGROUND_PREFERRED_MAX_EXTENSION_MINUTES),
   PLAYGROUND_PREFERRED_TARGET_DURATION_MINUTES: () => (/* reexport */ PLAYGROUND_PREFERRED_TARGET_DURATION_MINUTES),
   PRIORITY_BANDS: () => (/* reexport */ PRIORITY_BANDS),
+  PR_COMMENT_MAX_ISSUES: () => (/* reexport */ PR_COMMENT_MAX_ISSUES),
+  PR_COMMENT_MAX_LENGTH: () => (/* reexport */ PR_COMMENT_MAX_LENGTH),
   PUSH_NOTIFICATION_BEHAVIORS: () => (/* reexport */ PUSH_NOTIFICATION_BEHAVIORS),
   QA_PLATFORMS: () => (/* reexport */ QA_PLATFORMS),
   QA_PLATFORM_LABELS: () => (/* reexport */ QA_PLATFORM_LABELS),
@@ -33666,6 +33670,7 @@ __nccwpck_require__.d(__webpack_exports__, {
   phaseDescriptions: () => (/* reexport */ phaseDescriptions),
   playbackKeyForSession: () => (/* reexport */ playbackKeyForSession),
   postedDateTooltip: () => (/* reexport */ postedDateTooltip),
+  prCommentMarker: () => (/* reexport */ prCommentMarker),
   predictClaimError: () => (/* reexport */ predictClaimError),
   priorityScoreToBand: () => (/* reexport */ priorityScoreToBand),
   readPrLabelRouting: () => (/* reexport */ readPrLabelRouting),
@@ -35635,6 +35640,12 @@ function isAwaitingDeployment(job) {
     return job.holdUntilDeployed != null && job.holdUntilDeployed.releasedAt === undefined;
 }
 //# sourceMappingURL=deployment-hold.js.map
+;// CONCATENATED MODULE: ../shared/dist/job/linked-pull-requests.js
+/** Hidden marker in every pull-request comment body, naming the job it belongs to. */
+function prCommentMarker(jobId) {
+    return `<!-- runhuman-job:${jobId} -->`;
+}
+//# sourceMappingURL=linked-pull-requests.js.map
 ;// CONCATENATED MODULE: ../shared/dist/job/recording-availability.js
 /**
  * Deduplicate recording sessions by `s3Key`. The auto-finalized dangling-session
@@ -36298,13 +36309,12 @@ function truncate(text, max) {
  * a drive-by finding, not the test's focus, and why the scoping stage
  * thought so.
  */
-function buildIncidentalCallout(issue, job) {
+function buildIncidentalCallout(issue, job, ctx) {
     if (!isIncidentalIssue(issue))
         return null;
-    const goal = truncate(getEffectiveDescription(job), INCIDENTAL_DESCRIPTION_MAX);
-    const lines = [
-        `> **Incidental finding** — observed during a test whose goal was: _"${goal}"_.`,
-    ];
+    const lines = ctx.omitTestTarget
+        ? ['> **Incidental finding** — observed during the test, but not what it was measuring.']
+        : [`> **Incidental finding** — observed during a test whose goal was: _"${truncate(getEffectiveDescription(job), INCIDENTAL_DESCRIPTION_MAX)}"_.`];
     if (issue.scopingReason) {
         lines.push(`> _Why it's flagged as incidental: ${issue.scopingReason}_`);
     }
@@ -36333,7 +36343,7 @@ function buildIssueBody(issue, job, ctx) {
     const deviceCallout = buildDeviceClassCallout(job);
     if (deviceCallout)
         sections.push(deviceCallout);
-    const incidentalCallout = buildIncidentalCallout(issue, job);
+    const incidentalCallout = buildIncidentalCallout(issue, job, ctx);
     if (incidentalCallout)
         sections.push(incidentalCallout);
     const telemetryOnlyCallout = buildTelemetryOnlyCallout(issue);
@@ -36411,7 +36421,7 @@ function buildIssueBody(issue, job, ctx) {
     const mediaSection = buildMediaSection(job, ctx, { videoOffsetSeconds: issue.videoOffsetSeconds });
     if (mediaSection)
         sections.push(mediaSection);
-    if (job.url) {
+    if (job.url && !ctx.omitTestTarget) {
         sections.push(`## Test URL\n${job.url}`);
     }
     sections.push(buildFooter(ctx));
@@ -38862,6 +38872,14 @@ This test was not successfully completed. The issue state has not been changed.
 
 
 
+
+/** Longest comment body Runhuman posts; GitHub rejects bodies over 65,536 characters. */
+const PR_COMMENT_MAX_LENGTH = 60_000;
+/** Most issues the result comment renders; the rest are counted and linked. */
+const PR_COMMENT_MAX_ISSUES = 20;
+const NARRATIVE_MAX = 4_000;
+const ISSUE_BODY_MAX = 8_000;
+const REASON_MAX = 500;
 const VERDICT_PRESENTATION = {
     pass: { emoji: '✅', label: 'Passed' },
     fail: { emoji: '❌', label: 'Failed' },
@@ -38887,49 +38905,85 @@ function buildPrQueuedComment(ctx) {
 }
 /**
  * The comment once the job is `completed`: the verdict, the tester's
- * narrative, every extracted issue (rendered like an auto-filed issue body)
+ * narrative, the extracted issues (rendered like an auto-filed issue body, at
+ * most {@link PR_COMMENT_MAX_ISSUES} and within {@link PR_COMMENT_MAX_LENGTH})
  * and the session link.
  */
 function buildPrResultComment(job, ctx) {
     const verdict = getEffectivePassStatus(job) ?? 'not_applicable';
     const { emoji, label } = VERDICT_PRESENTATION[verdict];
-    const narrative = job.result?.explanation?.trim() || '_No tester narrative was returned._';
+    const narrative = inlineText(job.result?.explanation ?? '', NARRATIVE_MAX) || '_No tester narrative was returned._';
     const issues = job.extractedIssues ?? [];
-    const issuesSection = issues.length === 0
-        ? '**No issues found**'
-        : [
-            `**Issues found (${issues.length}):**`,
-            ...issues.map((issue) => renderIssueDetails(issue, job, ctx)),
-        ].join('\n\n');
-    const lines = [
-        `### Runhuman QA — ${emoji} ${label}`,
-        '',
-        `> ${narrative.replace(/\n+/g, ' ')}`,
-        '',
-        issuesSection,
-        '',
-    ];
+    const head = [`### Runhuman QA — ${emoji} ${label}`, '', `> ${narrative}`, ''].join('\n');
+    const tail = [''];
     if (typeof job.testDurationSeconds === 'number') {
-        lines.push(`**Duration:** ${formatDuration(job.testDurationSeconds)}`, '');
+        tail.push(`**Duration:** ${formatDuration(job.testDurationSeconds)}`, '');
     }
-    lines.push(`[View full session (video, key moments, timeline)](${ctx.jobUrl})`, footer(ctx));
-    return lines.join('\n');
+    tail.push(`[View full session (video, key moments, timeline)](${ctx.jobUrl})`, footer(ctx));
+    const tailText = tail.join('\n');
+    let issuesSection;
+    if (issues.length === 0) {
+        issuesSection = '**No issues found**';
+    }
+    else {
+        // Room for the "more on the job page" line, whatever is left out.
+        const budget = PR_COMMENT_MAX_LENGTH - head.length - tailText.length - 200;
+        const parts = [`**Issues found (${issues.length}):**`];
+        let used = parts[0].length;
+        let rendered = 0;
+        for (const issue of issues.slice(0, PR_COMMENT_MAX_ISSUES)) {
+            const details = renderIssueDetails(issue, job, ctx);
+            if (used + details.length + 2 > budget)
+                break;
+            parts.push(details);
+            used += details.length + 2;
+            rendered += 1;
+        }
+        const remaining = issues.length - rendered;
+        if (remaining > 0)
+            parts.push(`…${remaining} more on the [job page](${ctx.jobUrl})`);
+        issuesSection = parts.join('\n\n');
+    }
+    return neutralizeMentions(`${head}${issuesSection}\n${tailText}`);
 }
-/** The comment once the job ends `failed`, `cancelled` or `expired`. */
+/**
+ * The comment once the job ends `failed`, `cancelled` or `expired`: a
+ * testability rejection reads "Not testable" with the test-plan writer's
+ * reason, a held job replaced by a newer run says so, anything else uses the
+ * creator-facing failure copy.
+ */
 function buildPrJobEndedComment(job, ctx) {
-    const { title, body } = describeJobFailure(job.status, job.modifier ?? null);
-    return [
+    const { title, body } = endedCopy(job);
+    return neutralizeMentions([
         `### Runhuman QA — ⚪ ${title}`,
         '',
         body,
         '',
         `[View job](${ctx.jobUrl})`,
         footer(ctx),
-    ].join('\n');
+    ].join('\n'));
+}
+function endedCopy(job) {
+    // The only `failed/safety_check_failed` writer is the test-plan writer's
+    // testability verdict; `error` holds its reason.
+    if (job.status === 'failed' && job.modifier === 'safety_check_failed') {
+        const reason = inlineText(job.error ?? '', REASON_MAX);
+        return {
+            title: 'Not testable',
+            body: `${reason ? `${reason} ` : ''}No tester saw this run, and you won't be charged for it.`,
+        };
+    }
+    if (job.status === 'cancelled' && job.holdUntilDeployed?.supersededBy) {
+        return {
+            title: 'Replaced by a newer run',
+            body: "A newer run replaced this job while it waited for its deployment, before any tester saw it. You won't be charged for this run.",
+        };
+    }
+    return describeJobFailure(job.status, job.modifier ?? null);
 }
 function renderIssueDetails(issue, job, ctx) {
-    const summary = `${SEVERITY_EMOJI[issue.severity]} <strong>${issue.severity}</strong> — ${issue.title}`;
-    const body = buildIssueBody(issue, job, { jobUrl: ctx.jobUrl });
+    const summary = `${SEVERITY_EMOJI[issue.severity]} <strong>${issue.severity}</strong> — ${escapeHtml(inlineText(issue.title, 300))}`;
+    const body = pr_comment_template_truncate(buildIssueBody(issue, job, { jobUrl: ctx.jobUrl, sessionBoundaries: ctx.sessionBoundaries, omitTestTarget: true }), ISSUE_BODY_MAX).replace(/<(\/?)(details|summary)\b/gi, '&lt;$1$2');
     return `<details>\n<summary>${summary}</summary>\n\n${body}\n\n</details>`;
 }
 function footer(ctx) {
@@ -38938,7 +38992,27 @@ function footer(ctx) {
         parts.push(`Commit [\`${ctx.commitSha.slice(0, 7)}\`](https://github.com/${ctx.repo}/commit/${ctx.commitSha})`);
     }
     parts.push('Powered by [Runhuman](https://runhuman.com)');
-    return `\n<sub>${parts.join(' • ')}</sub>`;
+    return `\n<sub>${parts.join(' • ')}</sub>\n${prCommentMarker(ctx.jobId)}`;
+}
+/** Tester or AI text on one line (it sits in a blockquote or a summary), capped, with `<` `>` escaped. */
+function inlineText(text, max) {
+    return escapeHtml(pr_comment_template_truncate(text.replace(/\s+/g, ' ').trim(), max));
+}
+function escapeHtml(text) {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+/**
+ * A zero-width joiner after every `@` GitHub would read as a mention (one not
+ * preceded by a word character or `/`, so URLs and e-mail addresses are left
+ * intact): tester and AI text must never notify a GitHub user or team.
+ */
+function neutralizeMentions(text) {
+    return text.replace(/(^|[^\w/])@(?=[A-Za-z0-9])/g, '$1@‍');
+}
+function pr_comment_template_truncate(text, max) {
+    if (text.length <= max)
+        return text;
+    return `${text.slice(0, max - 1).trimEnd()}…`;
 }
 function formatDuration(seconds) {
     if (seconds < 60)

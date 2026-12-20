@@ -25,7 +25,7 @@ inputs:
 
   # Test context sources (all additive, deduped)
   description:
-    description: 'Additional test instructions for the tester'
+    description: "Test instructions for the tester. They replace a template's instructions; PRs and issues are added to them in the test plan."
     required: false
   pr-numbers:
     description: 'PR numbers to find linked issues from (JSON array or comma-separated)'

@@ -121,7 +121,7 @@ jobs:
 | `hold-until-deployed-also` | No | - | More URLs the deployment must serve before the job is released, one per line as `<url> <expected-body>` separated by whitespace, at most 4. The job stays held until `hold-until-deployed-url` and every URL here serve their bodies, under the same rules and 60-minute limit. Requires `hold-until-deployed-url` and `hold-until-deployed-body`. |
 | `hold-replace-key` | No | - | A key (1-200 characters) naming what this held job waits for. The key is shared across the whole organization: creating the job ends every earlier job in the organization with the same key that is still held, at no charge, so a newer push replaces an older one still waiting. Make it unique per repository, workflow step and ref (e.g. `${{ github.repository }} ${{ github.ref_name }} <template>`); a key such as the branch alone would let two steps of one workflow, or two repositories pushing the same branch, end each other's jobs. Requires `hold-until-deployed-url` and `hold-until-deployed-body`. |
 | `api-key` | Yes | - | User-scoped Runhuman API key (get from [Settings → API Keys](https://runhuman.com/settings/api-keys)) |
-| `description` | No | - | Additional test instructions |
+| `description` | No | - | Test instructions for the tester. They replace a template's instructions; PRs and issues are added to them in the test plan. |
 | `pr-numbers` | No | - | PR numbers to find linked issues (JSON array or comma-separated) |
 | `issue-numbers` | No | - | Issue numbers to test directly (JSON array or comma-separated) |
 | `github-token` | No | `${{ github.token }}` | GitHub token for reading PR/issue data |

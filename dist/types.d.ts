@@ -61,6 +61,8 @@ export interface ActionInputs {
     commitBaseSha?: string;
     /** Block scoring until per-commit code-context is ready (up to 90s server-side). Default false preserves the old fall-back-to-base semantics. */
     waitForCodeContextOverlay: boolean;
+    /** Sentry event-tag filters for this job (sentry-tags), sent as `metadata.sentry.tags`. Empty when unset. */
+    sentryTags: Record<string, string>;
 }
 /**
  * GitHub issue data
@@ -236,6 +238,10 @@ export interface JobMetadata {
     commitBaseSha?: string;
     /** Block scoring until per-commit code-context is ready (up to 90s). */
     waitForCodeContextOverlay?: boolean;
+    /** Per-job Sentry correlation: event-tag filters merged over the project's Sentry mapping, these winning. */
+    sentry?: {
+        tags?: Record<string, string>;
+    };
 }
 /**
  * Response from job creation

@@ -30195,6 +30195,7 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.parseNumberList = parseNumberList;
 exports.parseStringList = parseStringList;
 exports.parseInputs = parseInputs;
+exports.parseSentryTags = parseSentryTags;
 const core = __importStar(__nccwpck_require__(7484));
 const github = __importStar(__nccwpck_require__(3228));
 const fs = __importStar(__nccwpck_require__(9896));
@@ -30370,6 +30371,8 @@ function parseInputs() {
         commitSha: core.getInput('commit-sha') || undefined,
         commitBaseSha: core.getInput('commit-base-sha') || undefined,
         waitForCodeContextOverlay: core.getBooleanInput('wait-for-code-context'),
+        // Sentry correlation: tag filters for this job's events.
+        sentryTags: parseSentryTags(core.getInput('sentry-tags')),
         // Repository context
         githubRepo,
         githubRepos: [githubRepo],
@@ -30465,6 +30468,39 @@ function parseHoldUntilDeployedAlso(input) {
         }
         return { url: match[1], expectedBody: match[2] };
     });
+}
+/** Sentry's tag key rule: 1-32 of letters, digits, `_`, `.`, `:` and `-`. */
+const SENTRY_TAG_KEY = /^[A-Za-z0-9_.:-]{1,32}$/;
+/** Sentry's longest tag value. */
+const SENTRY_TAG_VALUE_MAX = 200;
+/**
+ * Parse sentry-tags: one `key=value` per non-empty line, the key ending at the
+ * first `=`, both trimmed. Strict, since a filter that silently drops a line
+ * correlates the wrong events: a line without `=`, a key outside Sentry's tag
+ * key rule, an empty value or one over 200 characters, or a repeated key fails
+ * the step.
+ */
+function parseSentryTags(input) {
+    const tags = {};
+    for (const line of input.split('\n').map(l => l.trim()).filter(l => l !== '')) {
+        const eq = line.indexOf('=');
+        if (eq < 0) {
+            throw new Error(`sentry-tags line "${line}" is not "key=value".`);
+        }
+        const key = line.slice(0, eq).trim();
+        const value = line.slice(eq + 1).trim();
+        if (!SENTRY_TAG_KEY.test(key)) {
+            throw new Error(`sentry-tags key "${key}" is not a Sentry tag key: 1-32 letters, digits, "_", ".", ":" or "-".`);
+        }
+        if (value === '' || value.length > SENTRY_TAG_VALUE_MAX) {
+            throw new Error(`sentry-tags value for "${key}" must be 1-${SENTRY_TAG_VALUE_MAX} characters.`);
+        }
+        if (key in tags) {
+            throw new Error(`sentry-tags sets "${key}" twice.`);
+        }
+        tags[key] = value;
+    }
+    return tags;
 }
 /**
  * Parse output-schema JSON input
@@ -31040,6 +31076,8 @@ function buildBaseMetadata(inputs) {
         metadata.commitBaseSha = inputs.commitBaseSha;
     if (inputs.waitForCodeContextOverlay)
         metadata.waitForCodeContextOverlay = true;
+    if (Object.keys(inputs.sentryTags).length > 0)
+        metadata.sentry = { tags: inputs.sentryTags };
     return metadata;
 }
 /**
@@ -38983,7 +39021,7 @@ function endedCopy(job) {
 }
 function renderIssueDetails(issue, job, ctx) {
     const summary = `${SEVERITY_EMOJI[issue.severity]} <strong>${issue.severity}</strong> — ${inlineText(issue.title, 300)}`;
-    const rendered = buildIssueBody(escapeIssueText(issue), job, {
+    const rendered = buildIssueBody(neutralizeIssueText(issue), job, {
         jobUrl: ctx.jobUrl,
         sessionBoundaries: ctx.sessionBoundaries,
         omitTestTarget: true,
@@ -38994,27 +39032,31 @@ function renderIssueDetails(issue, job, ctx) {
     return `<details>\n<summary>${summary}</summary>\n\n${body}\n\n</details>`;
 }
 /**
- * The issue with every tester- or AI-written field HTML-escaped, so none can
- * open or close markup in the comment (the renderer's own `<details>` wrappers
- * stay intact). Code references stay as written: they render in code spans.
+ * The issue with the sequences that could break the comment's structure
+ * neutralized in every tester- or AI-written field: `<details`, `</details`,
+ * `<summary`, `</summary` and `<!--` lose their `<`. Everything else stays raw,
+ * as in filed issues — code in a root cause or suggested fix renders as code.
  */
-function escapeIssueText(issue) {
-    const opt = (text) => (text === undefined ? undefined : escapeHtml(text));
+function neutralizeIssueText(issue) {
+    const opt = (text) => (text === undefined ? undefined : neutralizeStructure(text));
     return {
         ...issue,
-        title: escapeHtml(issue.title),
-        description: escapeHtml(issue.description),
+        title: neutralizeStructure(issue.title),
+        description: neutralizeStructure(issue.description),
         expectedBehavior: opt(issue.expectedBehavior),
         actualBehavior: opt(issue.actualBehavior),
         affectedArea: opt(issue.affectedArea),
         scopingReason: opt(issue.scopingReason),
         testerSurfacingReason: opt(issue.testerSurfacingReason),
         suggestedFix: opt(issue.suggestedFix),
-        reproductionSteps: issue.reproductionSteps.map((step) => ({ ...step, text: escapeHtml(step.text) })),
-        evidenceCitations: issue.evidenceCitations?.map((c) => ({ ...c, summary: escapeHtml(c.summary) })),
-        relatedEvidence: issue.relatedEvidence?.map((e) => ({ ...e, summary: escapeHtml(e.summary) })),
-        rootCause: issue.rootCause && { ...issue.rootCause, explanation: escapeHtml(issue.rootCause.explanation) },
+        reproductionSteps: issue.reproductionSteps.map((step) => ({ ...step, text: neutralizeStructure(step.text) })),
+        evidenceCitations: issue.evidenceCitations?.map((c) => ({ ...c, summary: neutralizeStructure(c.summary) })),
+        relatedEvidence: issue.relatedEvidence?.map((e) => ({ ...e, summary: neutralizeStructure(e.summary) })),
+        rootCause: issue.rootCause && { ...issue.rootCause, explanation: neutralizeStructure(issue.rootCause.explanation) },
     };
+}
+function neutralizeStructure(text) {
+    return text.replace(/<(?=\/?(?:details|summary)\b|!--)/gi, '&lt;');
 }
 /**
  * Markdown cut to at most `max` characters at a section (`## `) or paragraph

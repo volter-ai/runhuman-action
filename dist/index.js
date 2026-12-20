@@ -38982,9 +38982,60 @@ function endedCopy(job) {
     return describeJobFailure(job.status, job.modifier ?? null);
 }
 function renderIssueDetails(issue, job, ctx) {
-    const summary = `${SEVERITY_EMOJI[issue.severity]} <strong>${issue.severity}</strong> — ${escapeHtml(inlineText(issue.title, 300))}`;
-    const body = pr_comment_template_truncate(buildIssueBody(issue, job, { jobUrl: ctx.jobUrl, sessionBoundaries: ctx.sessionBoundaries, omitTestTarget: true }), ISSUE_BODY_MAX).replace(/<(\/?)(details|summary)\b/gi, '&lt;$1$2');
+    const summary = `${SEVERITY_EMOJI[issue.severity]} <strong>${issue.severity}</strong> — ${inlineText(issue.title, 300)}`;
+    const rendered = buildIssueBody(escapeIssueText(issue), job, {
+        jobUrl: ctx.jobUrl,
+        sessionBoundaries: ctx.sessionBoundaries,
+        omitTestTarget: true,
+    });
+    const body = rendered.length <= ISSUE_BODY_MAX
+        ? rendered
+        : `${cutMarkdown(rendered, ISSUE_BODY_MAX)}\n\n_…the rest of this issue is on the [job page](${ctx.jobUrl})._`;
     return `<details>\n<summary>${summary}</summary>\n\n${body}\n\n</details>`;
+}
+/**
+ * The issue with every tester- or AI-written field HTML-escaped, so none can
+ * open or close markup in the comment (the renderer's own `<details>` wrappers
+ * stay intact). Code references stay as written: they render in code spans.
+ */
+function escapeIssueText(issue) {
+    const opt = (text) => (text === undefined ? undefined : escapeHtml(text));
+    return {
+        ...issue,
+        title: escapeHtml(issue.title),
+        description: escapeHtml(issue.description),
+        expectedBehavior: opt(issue.expectedBehavior),
+        actualBehavior: opt(issue.actualBehavior),
+        affectedArea: opt(issue.affectedArea),
+        scopingReason: opt(issue.scopingReason),
+        testerSurfacingReason: opt(issue.testerSurfacingReason),
+        suggestedFix: opt(issue.suggestedFix),
+        reproductionSteps: issue.reproductionSteps.map((step) => ({ ...step, text: escapeHtml(step.text) })),
+        evidenceCitations: issue.evidenceCitations?.map((c) => ({ ...c, summary: escapeHtml(c.summary) })),
+        relatedEvidence: issue.relatedEvidence?.map((e) => ({ ...e, summary: escapeHtml(e.summary) })),
+        rootCause: issue.rootCause && { ...issue.rootCause, explanation: escapeHtml(issue.rootCause.explanation) },
+    };
+}
+/**
+ * Markdown cut to at most `max` characters at a section (`## `) or paragraph
+ * boundary, never inside a link or code fence: an open fence is closed and
+ * open `<details>` blocks are closed.
+ */
+function cutMarkdown(text, max) {
+    let cut = text.lastIndexOf('\n## ', max);
+    if (cut < max / 2)
+        cut = text.lastIndexOf('\n\n', max);
+    if (cut <= 0)
+        cut = text.lastIndexOf('\n', max);
+    if (cut <= 0)
+        cut = max;
+    let out = text.slice(0, cut).trimEnd();
+    if ((out.match(/^\s*```/gm) ?? []).length % 2 === 1)
+        out += '\n```';
+    const open = (out.match(/<details>/g) ?? []).length - (out.match(/<\/details>/g) ?? []).length;
+    for (let i = 0; i < open; i++)
+        out += '\n\n</details>';
+    return out;
 }
 function footer(ctx) {
     const parts = [];

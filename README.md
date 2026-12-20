@@ -145,6 +145,7 @@ When the project has a repo connected, these inputs let test results reflect the
 | `commit-sha` | No | - | Commit SHA the deployed app corresponds to (typically `${{ github.event.pull_request.head.sha }}`). |
 | `commit-base-sha` | No | - | Base commit SHA the PR is merging into (typically `${{ github.event.pull_request.base.sha }}`). Set alongside `commit-sha` so results reflect the PR's actual changes. |
 | `wait-for-code-context` | No | `false` | Wait up to 90 seconds for the PR's code to be ready before scoring. When `false`, the test proceeds immediately and results may reflect the default branch instead of the PR. |
+| `sentry-tags` | No | - | Sentry event tags this job's Sentry correlation filters on, one `key=value` per line. Merged over the project's Sentry mapping tags (these win on the same key); with any set, only events carrying them are correlated. Keys follow Sentry's rule (1-32 letters, digits, `_`, `.`, `:` or `-`), values are 1-200 characters; a line that is not `key=value`, a bad key or value, or a repeated key fails the step. |
 
 **Recommended PR workflow** (the four inputs are designed to be used together):
 
@@ -181,7 +182,7 @@ When the project has a repo connected, these inputs let test results reflect the
 | `fail-on-failure` | `true` | Fail the workflow if any test fails |
 | `fail-on-timeout` | `false` | Fail the workflow if tester times out |
 | `wait-for-result` | `true` | Wait for test completion. Set to `false` for fire-and-forget mode. |
-| `post-pr-comment` | `false` | When `true`, Runhuman keeps one comment on each PR in `pr-numbers`, posted through your organization's Runhuman GitHub App: "queued" with the job link when the job is created, then edited in place when the job ends with the tester narrative, the AI-extracted issues and a link to the full session (video, key moments, timeline), or a short line if the job was not testable, failed, was cancelled or expired. Works with `wait-for-result: false`. Each run posts its own comment. Requires `pr-numbers` and the Runhuman GitHub App installed on the repository; without the App no comment is posted and the step prints a warning. |
+| `post-pr-comment` | `false` | When `true`, Runhuman keeps one comment on each PR in `pr-numbers`, posted through your organization's Runhuman GitHub App: "queued" with the job link when the job is created, then edited in place when the job ends with the tester narrative, the AI-extracted issues and a link to the full session (video, key moments, timeline), or a short line if the job was not testable, failed, was cancelled or expired. Works with `wait-for-result: false`. Each run posts its own comment. Requires `pr-numbers`. The comment is posted by Runhuman's GitHub App, which needs access to the repository and the Pull requests (read and write) permission; without them no comment is posted and the step prints a warning. |
 
 ## Outputs
 

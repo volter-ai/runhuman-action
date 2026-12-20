@@ -208,6 +208,9 @@ export function parseInputs(): ActionInputs {
     commitBaseSha: core.getInput('commit-base-sha') || undefined,
     waitForCodeContextOverlay: core.getBooleanInput('wait-for-code-context'),
 
+    // Sentry correlation: tag filters for this job's events.
+    sentryTags: parseSentryTags(core.getInput('sentry-tags')),
+
     // Repository context
     githubRepo,
     githubRepos: [githubRepo],
@@ -327,6 +330,43 @@ function parseHoldUntilDeployedAlso(input: string): DeploymentTarget[] {
     }
     return { url: match[1], expectedBody: match[2] };
   });
+}
+
+/** Sentry's tag key rule: 1-32 of letters, digits, `_`, `.`, `:` and `-`. */
+const SENTRY_TAG_KEY = /^[A-Za-z0-9_.:-]{1,32}$/;
+/** Sentry's longest tag value. */
+const SENTRY_TAG_VALUE_MAX = 200;
+
+/**
+ * Parse sentry-tags: one `key=value` per non-empty line, the key ending at the
+ * first `=`, both trimmed. Strict, since a filter that silently drops a line
+ * correlates the wrong events: a line without `=`, a key outside Sentry's tag
+ * key rule, an empty value or one over 200 characters, or a repeated key fails
+ * the step.
+ */
+export function parseSentryTags(input: string): Record<string, string> {
+  const tags: Record<string, string> = {};
+  for (const line of input.split('\n').map(l => l.trim()).filter(l => l !== '')) {
+    const eq = line.indexOf('=');
+    if (eq < 0) {
+      throw new Error(`sentry-tags line "${line}" is not "key=value".`);
+    }
+    const key = line.slice(0, eq).trim();
+    const value = line.slice(eq + 1).trim();
+    if (!SENTRY_TAG_KEY.test(key)) {
+      throw new Error(
+        `sentry-tags key "${key}" is not a Sentry tag key: 1-32 letters, digits, "_", ".", ":" or "-".`
+      );
+    }
+    if (value === '' || value.length > SENTRY_TAG_VALUE_MAX) {
+      throw new Error(`sentry-tags value for "${key}" must be 1-${SENTRY_TAG_VALUE_MAX} characters.`);
+    }
+    if (key in tags) {
+      throw new Error(`sentry-tags sets "${key}" twice.`);
+    }
+    tags[key] = value;
+  }
+  return tags;
 }
 
 /**

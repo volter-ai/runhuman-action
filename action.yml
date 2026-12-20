@@ -89,7 +89,7 @@ inputs:
     default: 'true'
 
   post-pr-comment:
-    description: 'When true, Runhuman keeps one comment on each PR in pr-numbers, posted through your organization''s Runhuman GitHub App: "queued" with the job link when the job is created, then edited in place when the job ends with the tester narrative, the AI-extracted issues and a link to the full session (or a short line if the job was not testable, failed, was cancelled or expired). Works with wait-for-result false. Each run posts its own comment. Requires pr-numbers and the Runhuman GitHub App installed on the repository; without the App no comment is posted and the step prints a warning.'
+    description: 'When true, Runhuman keeps one comment on each PR in pr-numbers, posted through your organization''s Runhuman GitHub App: "queued" with the job link when the job is created, then edited in place when the job ends with the tester narrative, the AI-extracted issues and a link to the full session (or a short line if the job was not testable, failed, was cancelled or expired). Works with wait-for-result false. Each run posts its own comment. Requires pr-numbers. The comment is posted by Runhuman''s GitHub App, which needs access to the repository and the Pull requests (read and write) permission; without them no comment is posted and the step prints a warning.'
     required: false
     default: 'false'
 
@@ -147,6 +147,9 @@ inputs:
     description: 'When true, the test waits up to 90 seconds for code references to be prepared for the given commit-sha before scoring. When false (default), the test proceeds immediately and code references may reflect the default branch instead of this commit.'
     required: false
     default: 'false'
+  sentry-tags:
+    description: 'Sentry event tags this job''s Sentry correlation filters on, one key=value per line (e.g. a tag your app sets per deploy or per test session). They are merged over the project''s Sentry mapping tags, these winning on the same key, and with any set only events carrying them are correlated. Keys follow Sentry''s rule (1-32 letters, digits, "_", ".", ":" or "-"), values are 1-200 characters; a line that is not key=value, a bad key or value, or a repeated key fails the step.'
+    required: false
 outputs:
   status:
     description: 'Test status (completed, error, timeout, no-issues, created)'

@@ -41,6 +41,7 @@ const baseInputs = {
   autoCreateOnlyTesterSurfaced: false,
   enableCodeContext: false,
   waitForCodeContextOverlay: false,
+  sentryTags: {},
   prNumbers: [],
   issueNumbers: [],
   onSuccessAddLabels: [],

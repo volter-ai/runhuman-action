@@ -107,6 +107,7 @@ function buildBaseMetadata(inputs: ActionInputs): JobMetadata {
   if (inputs.commitSha !== undefined) metadata.commitSha = inputs.commitSha;
   if (inputs.commitBaseSha !== undefined) metadata.commitBaseSha = inputs.commitBaseSha;
   if (inputs.waitForCodeContextOverlay) metadata.waitForCodeContextOverlay = true;
+  if (Object.keys(inputs.sentryTags).length > 0) metadata.sentry = { tags: inputs.sentryTags };
 
   return metadata;
 }

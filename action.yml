@@ -89,7 +89,7 @@ inputs:
     default: 'true'
 
   post-pr-comment:
-    description: 'When true, post a PR comment containing the tester narrative, AI-extracted bug list, and a link to the full session. Each run posts a new comment so the timeline is preserved across multiple commits. Requires pr-numbers, wait-for-result=true, and a github-token with pull-requests:write.'
+    description: 'When true, Runhuman keeps one comment on each PR in pr-numbers, posted through your organization''s Runhuman GitHub App: "queued" with the job link when the job is created, then edited in place when the job ends with the tester narrative, the AI-extracted issues and a link to the full session (or a short line if the job failed, was cancelled or expired). Works with wait-for-result false. Each run posts its own comment. Requires pr-numbers and the Runhuman GitHub App installed on the repository; without the App no comment is posted.'
     required: false
     default: 'false'
 

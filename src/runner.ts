@@ -455,6 +455,8 @@ export async function runJobWithIds(
         ...buildJobRequest(inputs),
         prNumbers: prNumbers.length > 0 ? prNumbers : undefined,
         issueNumbers: issueNumbers.length > 0 ? issueNumbers : undefined,
+        // Runhuman keeps the comment on each PR, through the org's GitHub App.
+        postPrComment: inputs.postPrComment && prNumbers.length > 0 ? true : undefined,
       })
     );
 
@@ -482,7 +484,7 @@ export async function runJobWithIds(
       inputs.targetDurationMinutes
     );
 
-    // Latch the terminal verdict; jobUrl is carried through for the PR comment / outputs.
+    // Latch the terminal verdict; jobUrl is carried through for the outputs.
     const jobUrl = finalStatus.jobUrl;
     const result: RunhumanJobResult = {
       ...mapTerminalStatusToResult(finalStatus, timedOut),

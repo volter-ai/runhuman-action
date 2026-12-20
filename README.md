@@ -181,7 +181,7 @@ When the project has a repo connected, these inputs let test results reflect the
 | `fail-on-failure` | `true` | Fail the workflow if any test fails |
 | `fail-on-timeout` | `false` | Fail the workflow if tester times out |
 | `wait-for-result` | `true` | Wait for test completion. Set to `false` for fire-and-forget mode. |
-| `post-pr-comment` | `false` | When `true`, post (and update in place on re-runs) a sticky PR comment containing the tester narrative, AI-extracted bug list, and a link to the full session (video, key moments, timeline). Requires `pr-numbers`, `wait-for-result: true`, and a `github-token` with `pull-requests: write`. |
+| `post-pr-comment` | `false` | When `true`, Runhuman keeps one comment on each PR in `pr-numbers`, posted through your organization's Runhuman GitHub App: "queued" with the job link when the job is created, then edited in place when the job ends with the tester narrative, the AI-extracted issues and a link to the full session (video, key moments, timeline), or a short line if the job failed, was cancelled or expired. Works with `wait-for-result: false`. Each run posts its own comment. Requires `pr-numbers` and the Runhuman GitHub App installed on the repository; without the App no comment is posted. |
 
 ## Outputs
 
@@ -237,10 +237,12 @@ Create test jobs without waiting for results. Useful for triggering QA as a side
     pr-numbers: '[${{ github.event.pull_request.number }}]'
     api-key: ${{ secrets.RUNHUMAN_API_KEY }}
     wait-for-result: false
+    post-pr-comment: true
 ```
 
 When `wait-for-result: false`:
 - Jobs are created and the action exits immediately with `status: created`
+- With `post-pr-comment: true`, the PR still gets the result: Runhuman edits its comment when the job ends
 - `job-ids` and `job-urls` outputs are still populated
 - Labels are not applied (outcome is unknown)
 - `fail-on-error` still fails the step when a job could not be created; the other `fail-on-*` flags are ignored
